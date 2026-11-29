@@ -12,6 +12,7 @@ import '../../../profile/bloc/profile_bloc.dart';
 import '../../../profile/bloc/profile_state.dart';
 import '../widgets/post_card.dart';
 import '../widgets/occupation_carousel.dart';
+import '../widgets/bottom_nav_bar.dart';
 
 class HomeTab extends StatefulWidget {
   const HomeTab({super.key});
@@ -113,8 +114,8 @@ class _HomeTabState extends State<HomeTab> {
                   if (state is HomeSuccess) {
                     return ListView.builder(
                       controller: _scrollController,
-                      padding: const EdgeInsets.only(
-                        bottom: AppSizes.paddingXL,
+                      padding: EdgeInsets.only(
+                        bottom: ColabsBottomNav.contentInsetOf(context),
                       ),
                       itemCount: state.posts.length + 2,
                       itemBuilder: (context, index) {

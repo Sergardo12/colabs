@@ -13,6 +13,7 @@ import '../../../service_request/models/request_status_filter.dart';
 import '../../../service_request/models/service_request_model.dart';
 import '../../../service_request/pages/widgets/cancel_service_dialog.dart';
 import '../../../service_request/pages/widgets/request_status_filter_bar.dart';
+import '../widgets/bottom_nav_bar.dart';
 import '../../../chat/bloc/chat_bloc.dart';
 import '../../../chat/bloc/chat_event.dart';
 import '../../../chat/bloc/chat_state.dart';
@@ -339,7 +340,12 @@ class _SpecialtyRequestsTabState extends State<SpecialtyRequestsTab> {
                               : <ConversationModel>[];
 
                           return ListView.separated(
-                            padding: const EdgeInsets.all(AppSizes.paddingL),
+                            padding: EdgeInsets.fromLTRB(
+                              AppSizes.paddingL,
+                              AppSizes.paddingL,
+                              AppSizes.paddingL,
+                              ColabsBottomNav.contentInsetOf(context),
+                            ),
                             itemCount: filteredRequests.length,
                             separatorBuilder: (_, __) =>
                                 const SizedBox(height: AppSizes.paddingM),

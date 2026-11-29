@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_sizes.dart';
+import '../../../../core/constants/app_strings.dart';
 
 class ColabsBottomNav extends StatelessWidget {
-  final int              currentIndex;
+  final int currentIndex;
   final ValueChanged<int> onTap;
   final bool isColaborador;
 
@@ -13,261 +16,203 @@ class ColabsBottomNav extends StatelessWidget {
     required this.isColaborador,
   });
 
-  // Dimensiones del diseño
-  static const double _barHeight     = 74; //Altura de la barra
-  static const double _notchWidth    = 90; //Ancho de la curva
-  static const double _notchDepth    = 33; //profundidad de la curva
-  static const double _bubbleSize    = 68; //diametro de la burbuja central
-  static const double _gap           = -25; //espacio entre la barra y la burbuja central
-  static const double _cornerRadius  = 17; //radio de las esquinas superiores de la barra
+  static const double _barHeight = 64;
+  static const double _bottomMargin = AppSizes.paddingS;
+  static const double _horizontalMargin = AppSizes.paddingM;
+  static const double _centerSize = 52;
+  static const double _pillWidth = 52;
+  static const double _pillHeight = 40;
+
+  static double contentInsetOf(BuildContext context) {
+    return _barHeight + _bottomMargin + MediaQuery.of(context).padding.bottom;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final barColor  = context.colors.navBarBackground;
-    final bubbleColor = context.colors.navBarBubble;
-    final stackHeight = _barHeight + _gap + _bubbleSize;
+    final media = MediaQuery.of(context);
+    final brightness = Theme.of(context).brightness;
 
-    return SizedBox(
-      height: stackHeight,
-      width:  double.infinity,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          // Barra con muesca cóncava + esquinas superiores redondeadas
-          Positioned(
-            left:   0,
-            right:  0,
-            bottom: 0,
-            height: _barHeight,
-            child: CustomPaint(
-              size: Size.infinite,
-              painter: _ConcaveBarPainter(
-                color:        barColor,
-                notchWidth:   _notchWidth,
-                notchDepth:   _notchDepth,
-                cornerRadius: _cornerRadius,
-              ),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        media.padding.left + _horizontalMargin,
+        0,
+        media.padding.right + _horizontalMargin,
+        media.padding.bottom + _bottomMargin,
+      ),
+      child: LiquidGlassLayer(
+        settings: LiquidGlassSettings.ios27Regular(brightness: brightness),
+        defaultAppearance: LiquidGlassAppearance.ios27Regular(
+          brightness: brightness,
+        ),
+        fake: AppSizes.forceLiquidGlassFake,
+        child: LiquidGlass(
+          shape: const LiquidRoundedSuperellipse(borderRadius: 999),
+          shadows: const [
+            BoxShadow(
+              color: Colors.black26,
+              blurRadius: 18,
+              offset: Offset(0, 6),
             ),
-          ),
-
-          // Iconos de navegación dentro de la barra
-          Positioned(
-            left:   0,
-            right:  0,
-            bottom: 0,
+          ],
+          child: SizedBox(
             height: _barHeight,
+            width: double.infinity,
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                _NavItem(
-                  icon:      Icons.home_outlined,
-                  iconActive: Icons.home,
-                  index:     0,
-                  current:   currentIndex,
-                  onTap:     onTap,
+                Expanded(
+                  child: _NavItem(
+                    icon: Icons.home_outlined,
+                    iconActive: Icons.home,
+                    index: 0,
+                    currentIndex: currentIndex,
+                    onTap: onTap,
+                    label: AppStrings.navHome,
+                  ),
                 ),
-                _NavItem(
-                  icon:      Icons.group_outlined,
-                  iconActive: Icons.group,
-                  index:     1,
-                  current:   currentIndex,
-                  onTap:     onTap,
+                Expanded(
+                  child: _NavItem(
+                    icon: Icons.group_outlined,
+                    iconActive: Icons.group,
+                    index: 1,
+                    currentIndex: currentIndex,
+                    onTap: onTap,
+                    label: AppStrings.navColabs,
+                  ),
                 ),
-
-                // Reserva el espacio de la muesca central
-                const SizedBox(width: _notchWidth),
-
-                _NavItem(
-                  icon:      Icons.checklist_outlined,
-                  iconActive: Icons.checklist,
-                  index:     3,
-                  current:   currentIndex,
-                  onTap:     onTap,
+                Expanded(
+                  child: _CenterAction(
+                    onTap: () => onTap(2),
+                    label: AppStrings.navRequestService,
+                  ),
                 ),
-                _NavItem(
-                  icon:      isColaborador
-                      ? Icons.assignment_outlined
-                      : Icons.favorite_outline,
-                  iconActive: isColaborador
-                      ? Icons.assignment
-                      : Icons.favorite,
-                  index:     4,
-                  current:   currentIndex,
-                  onTap:     onTap,
+                Expanded(
+                  child: _NavItem(
+                    icon: Icons.checklist_outlined,
+                    iconActive: Icons.checklist,
+                    index: 3,
+                    currentIndex: currentIndex,
+                    onTap: onTap,
+                    label: AppStrings.navRequests,
+                  ),
+                ),
+                Expanded(
+                  child: _NavItem(
+                    icon: isColaborador
+                        ? Icons.assignment_outlined
+                        : Icons.favorite_outline,
+                    iconActive: isColaborador
+                        ? Icons.assignment
+                        : Icons.favorite,
+                    index: 4,
+                    currentIndex: currentIndex,
+                    onTap: onTap,
+                    label: isColaborador
+                        ? AppStrings.navSpecialtyRequests
+                        : AppStrings.navFavorites,
+                  ),
                 ),
               ],
             ),
           ),
-
-          // Burbuja central flotante
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: _FloatingBubble(
-                color:    bubbleColor,
-                size:     _bubbleSize,
-                onTap: () => onTap(2),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// Pinta la barra con esquinas superiores redondeadas y una muesca cóncava
-/// (curva hacia abajo) perfectamente suave en el centro.
-class _ConcaveBarPainter extends CustomPainter {
-  final Color color;
-  final double notchWidth;
-  final double notchDepth;
-  final double cornerRadius;
-
-  _ConcaveBarPainter({
-    required this.color,
-    required this.notchWidth,
-    required this.notchDepth,
-    required this.cornerRadius,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final centerX = w / 2;
-    final notchLeft  = centerX - (notchWidth / 2);
-    final notchRight = centerX + (notchWidth / 2);
-
-    final path = Path()
-      ..moveTo(0, h)
-      // Lateral inferior-izquierdo
-      ..lineTo(0, cornerRadius)
-      // Esquina superior izquierda redondeada
-      ..quadraticBezierTo(0, 0, cornerRadius, 0)
-      // Hasta el inicio de la muesca
-      ..lineTo(notchLeft, 0)
-      // Muesca cóncava (curva hacia abajo, orgánica y suave)
-      ..quadraticBezierTo(centerX, 2 * notchDepth, notchRight, 0)
-      // Hasta la esquina superior derecha
-      ..lineTo(w - cornerRadius, 0)
-      // Esquina superior derecha redondeada
-      ..quadraticBezierTo(w, 0, w, cornerRadius)
-      // Lateral inferior-derecho
-      ..lineTo(w, h)
-      ..close();
-
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-
-    // Sombra sutil superior para despegar la barra del contenido
-    canvas.save();
-    canvas.drawShadow(path, Colors.black26, 8, true);
-    canvas.restore();
-
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _ConcaveBarPainter oldDelegate) {
-    return oldDelegate.color != color ||
-        oldDelegate.notchWidth != notchWidth ||
-        oldDelegate.notchDepth != notchDepth ||
-        oldDelegate.cornerRadius != cornerRadius;
-  }
-}
-
-/// Ícono de navegación con estado activo (relleno + línea indicadora).
 class _NavItem extends StatelessWidget {
-  final IconData          icon;
-  final IconData          iconActive;
-  final int               index;
-  final int               current;
+  final IconData icon;
+  final IconData iconActive;
+  final int index;
+  final int currentIndex;
   final ValueChanged<int> onTap;
+  final String label;
 
   const _NavItem({
     required this.icon,
     required this.iconActive,
     required this.index,
-    required this.current,
+    required this.currentIndex,
     required this.onTap,
+    required this.label,
   });
 
   @override
   Widget build(BuildContext context) {
-    final isActive = index == current;
-    return GestureDetector(
-      onTap: () => onTap(index),
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding:  const EdgeInsets.all(8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              isActive ? iconActive : icon,
+    final isActive = index == currentIndex;
+    final activeColor = Theme.of(context).iconTheme.color;
+    final inactiveColor = context.colors.textSecondary;
+
+    return Semantics(
+      button: true,
+      selected: isActive,
+      label: label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onTap(index),
+        child: Center(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            width: ColabsBottomNav._pillWidth,
+            height: ColabsBottomNav._pillHeight,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
               color: isActive
-                  ? Theme.of(context).iconTheme.color
-                  : context.colors.textSecondary,
-              size: 26,
-            ),
-            const SizedBox(height: 3),
-            // Línea indicadora de estado activo
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width:  isActive ? 22 : 0,
-              height: 4,
-              decoration: BoxDecoration(
-                color: isActive ? context.colors.navBarBubble : Colors.transparent,
-                borderRadius: BorderRadius.circular(2),
+                  ? context.colors.navBarBubble.withValues(alpha: 0.22)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(
+                ColabsBottomNav._pillHeight / 2,
               ),
             ),
-          ],
+            child: Icon(
+              isActive ? iconActive : icon,
+              color: isActive ? activeColor : inactiveColor,
+              size: 26,
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-/// Burbuja central flotante, circular perfecta.
-class _FloatingBubble extends StatelessWidget {
-  final Color    color;
-  final double   size;
+class _CenterAction extends StatelessWidget {
   final VoidCallback onTap;
+  final String label;
 
-  const _FloatingBubble({
-    required this.color,
-    required this.size,
-    required this.onTap,
-  });
+  const _CenterAction({required this.onTap, required this.label});
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width:  size,
-        height: size,
-        decoration: BoxDecoration(
-          color: color,
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color:      color.withOpacity(0.45),
-              blurRadius: 14,
-              offset:     const Offset(0, 5),
+    final color = context.colors.navBarBubble;
+
+    return Semantics(
+      button: true,
+      label: label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Center(
+          child: Container(
+            width: ColabsBottomNav._centerSize,
+            height: ColabsBottomNav._centerSize,
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: color.withValues(alpha: 0.35),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
             ),
-          ],
-        ),
-        child: const Icon(
-          Icons.search,
-          color: Colors.white,
-          size:  28,
+            child: Icon(
+              Icons.search,
+              color: context.colors.white,
+              size: 26,
+            ),
+          ),
         ),
       ),
     );

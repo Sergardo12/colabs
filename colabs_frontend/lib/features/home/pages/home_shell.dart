@@ -145,12 +145,16 @@ class _HomeShellState extends State<HomeShell> {
         },
         builder: (context, profileState) {
           final isColab = _isColaborador(profileState);
+          final navInset = ColabsBottomNav.contentInsetOf(context);
           final tabs = [
             const HomeTab(),
             const ColabsTab(),
             const SearchTab(),
             const HistoryTab(),
-            if (isColab) const SpecialtyRequestsTab() else const FavoritesTab(),
+            if (isColab)
+              const SpecialtyRequestsTab()
+            else
+              FavoritesTab(bottomContentPadding: navInset),
           ];
           return Scaffold(
             backgroundColor: context.colors.background,

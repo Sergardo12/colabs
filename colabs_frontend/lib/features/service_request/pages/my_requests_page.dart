@@ -19,7 +19,12 @@ import 'widgets/reload_service_dialog.dart';
 import 'widgets/request_status_filter_bar.dart';
 
 class MyRequestsPage extends StatefulWidget {
-  const MyRequestsPage({super.key});
+  final double bottomContentPadding;
+
+  const MyRequestsPage({
+    super.key,
+    this.bottomContentPadding = AppSizes.paddingL,
+  });
 
   @override
   State<MyRequestsPage> createState() => _MyRequestsPageState();
@@ -185,7 +190,12 @@ class _MyRequestsPageState extends State<MyRequestsPage> {
                               : <ConversationModel>[];
 
                           return ListView.separated(
-                            padding: const EdgeInsets.all(AppSizes.paddingL),
+                            padding: EdgeInsets.fromLTRB(
+                              AppSizes.paddingL,
+                              AppSizes.paddingL,
+                              AppSizes.paddingL,
+                              widget.bottomContentPadding,
+                            ),
                             itemCount: filteredRequests.length,
                             separatorBuilder: (_, __) =>
                                 const SizedBox(height: AppSizes.paddingM),

@@ -10,6 +10,7 @@ import '../../../search/bloc/search_event.dart';
 import '../../../search/bloc/search_state.dart';
 import '../../../search/pages/widgets/colab_card.dart';
 import '../../../../core/routes/app_router.dart';
+import '../widgets/bottom_nav_bar.dart';
 
 class ColabsTab extends StatefulWidget {
   const ColabsTab({super.key});
@@ -58,8 +59,11 @@ class _ColabsTabState extends State<ColabsTab> {
   Widget _buildResultsList(SearchSuccess state) {
     return ListView.builder(
       controller: _scrollCtrl,
-      padding:    const EdgeInsets.symmetric(
-        horizontal: AppSizes.paddingL,
+      padding:    EdgeInsets.fromLTRB(
+        AppSizes.paddingL,
+        0,
+        AppSizes.paddingL,
+        ColabsBottomNav.contentInsetOf(context),
       ),
       itemCount:  state.results.length + 1,
       itemBuilder: (context, index) {

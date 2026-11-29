@@ -72,6 +72,14 @@ class AppStrings {
   static const String goalSummarySeparator = '·';
   static const String goalProgressLabel    = 'Llevas';
 
+  // Navegación
+  static const String navHome               = 'Inicio';
+  static const String navColabs             = 'Colaboradores';
+  static const String navRequestService     = 'Solicitar servicio';
+  static const String navRequests           = 'Mis solicitudes';
+  static const String navFavorites          = 'Favoritos';
+  static const String navSpecialtyRequests  = 'Solicitudes por especialidad';
+
   static String goalProgressSummary(int offered, int amount) =>
       'Acumulas $offered/$amount servicios';
 }

@@ -21,6 +21,7 @@ import { UpdateServiceRequestStatusDto } from './dto/update-service-request-stat
 import { ServiceRequestStatus } from 'src/common/enums/service-request-status.enum';
 import { ProposalStatus } from 'src/common/enums/proposal-status.enum';
 import { NotificationService } from '../notification/notification.service';
+import { toColabPublicView, toUserPublicView } from '../profile-colab/mappers/colab-public.mapper';
 
 @Injectable()
 export class ServiceRequestService {
@@ -215,11 +216,16 @@ export class ServiceRequestService {
     );
 
     // Añade el número de propuestas/cotizaciones pendientes recibidas por solicitud
-    return requests.map((request) => ({
+    return requests.map(({ proposals, ...request }) => ({
       ...request,
+      proposals: proposals?.map((proposal) => ({
+        ...proposal,
+        profileColab: proposal.profileColab
+          ? toColabPublicView(proposal.profileColab)
+          : undefined,
+      })),
       proposalsCount:
-        request.proposals?.filter((p) => p.status === ProposalStatus.PENDING)
-          .length ?? 0,
+        proposals?.filter((p) => p.status === ProposalStatus.PENDING).length ?? 0,
       hasBeenReopened: reopenedSourceIds.has(request.id),
     }));
   }
@@ -415,14 +421,22 @@ export class ServiceRequestService {
       .setParameters({ lat: location.lat, lng: location.lng })
       .getRawAndEntities();
 
-    const pending = requests.entities.map((r, i) => ({
+    const toView = (r: ServiceRequest, distanceMeters: number) => ({
       ...r,
-      distanceKm: Number(requests.raw[i].distance) / 1000,
-    }));
-    const accepted = acceptedRaw.entities.map((r, i) => ({
-      ...r,
-      distanceKm: Number(acceptedRaw.raw[i].distance) / 1000,
-    }));
+      user: toUserPublicView(r.user),
+      proposals: r.proposals?.map((p) => ({
+        ...p,
+        profileColab: toColabPublicView(p.profileColab),
+      })),
+      distanceKm: Number(distanceMeters) / 1000,
+    });
+
+    const pending = requests.entities.map((r, i) =>
+      toView(r, requests.raw[i].distance),
+    );
+    const accepted = acceptedRaw.entities.map((r, i) =>
+      toView(r, acceptedRaw.raw[i].distance),
+    );
 
     // Trabajo activo primero, pendientes después y completadas al fondo
     // del tablero (historial del colaborador, sin ocupar el foco).

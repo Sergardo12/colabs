@@ -25,7 +25,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     lat: number,
     lng: number,
     occupationIds: string[],
-    ttl: number = 60,
+    ttl: number = 300,
   ) {
     const key = `colab:${userId}`;
     const value = JSON.stringify({

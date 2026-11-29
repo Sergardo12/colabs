@@ -15,7 +15,12 @@ import '../../../favorites/pages/widgets/favorites_filter_bar.dart';
 import '../widgets/post_card.dart';
 
 class FavoritesTab extends StatefulWidget {
-  const FavoritesTab({super.key});
+  final double bottomContentPadding;
+
+  const FavoritesTab({
+    super.key,
+    this.bottomContentPadding = AppSizes.paddingXL,
+  });
 
   @override
   State<FavoritesTab> createState() => _FavoritesTabState();
@@ -116,8 +121,11 @@ class _FavoritesTabState extends State<FavoritesTab> {
                   }
 
                   return ListView.builder(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSizes.paddingL,
+                    padding: EdgeInsets.fromLTRB(
+                      AppSizes.paddingL,
+                      0,
+                      AppSizes.paddingL,
+                      widget.bottomContentPadding,
                     ),
                     itemCount: state.favorites.length,
                     itemBuilder: (context, index) {
@@ -193,7 +201,7 @@ class _FavoritesTabState extends State<FavoritesTab> {
           }
 
           return ListView.builder(
-            padding: const EdgeInsets.only(bottom: AppSizes.paddingXL),
+            padding: EdgeInsets.only(bottom: widget.bottomContentPadding),
             itemCount: state.posts.length,
             itemBuilder: (context, index) {
               final post = state.posts[index];

@@ -20,6 +20,9 @@ class AppSizes {
   // Botones
   static const double buttonHeight = 56.0;
 
+  // Renderizado
+  static const bool forceLiquidGlassFake = false;
+
   // Inputs
   static const double inputHeight = 56.0;
   static const double inputMedianHeight = 48.0;

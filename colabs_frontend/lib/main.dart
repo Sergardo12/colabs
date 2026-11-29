@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 import 'app.dart';
 import 'core/network/api_client.dart';
 import 'core/network/interceptors/auth_interceptor.dart';
@@ -50,6 +51,12 @@ import 'core/storage/theme_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  try {
+    await LiquidGlass.precache();
+  } catch (_) {
+    debugPrint('Liquid glass precache skipped');
+  }
 
   // Tema — se carga antes de runApp para evitar flash de tema al arrancar
   final themeRepository = const ThemeRepository();

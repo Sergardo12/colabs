@@ -9,11 +9,11 @@ import { Repository } from 'typeorm';
 import { ProfileColab } from './entities/profile-colab.entity';
 import { Occupation } from '../occupation/entities/occupation.entity';
 import { User } from '../users/entities/user.entity';
-import { CommentRequest } from '../service-request/entities/comment-request.entity';
-import { Proposal } from '../proposal/entities/proposal.entity';
 import { CreateProfileColabDto } from './dto/create-profile-colab.dto';
 import { UpdateProfileColabDto } from './dto/update-profile-colab.dto';
 import { RedisService } from 'src/common/services/redis.service';
+import { addAvgRatingSelect, ratingsByColabId } from './helpers/avg-rating.helper';
+import { toColabPublicView } from './mappers/colab-public.mapper';
 
 @Injectable()
 export class ProfileColabService {
@@ -79,20 +79,7 @@ export class ProfileColabService {
       .leftJoinAndSelect('profile.user', 'user')
       .leftJoinAndSelect('profile.occupations', 'occupation')
       .where('profile.status = :status', { status: 'active' })
-      .addSelect(
-        (sub) =>
-          sub
-            .select('AVG(cr.rating)', 'avg_rating')
-            .from(CommentRequest, 'cr')
-            .innerJoin(
-              Proposal,
-              'p',
-              'p.service_request_id = cr.service_request_id',
-            )
-            .where('p.profile_colab_id = profile.id')
-            .andWhere('cr.status = :status', { status: 'active' }),
-        'avg_rating',
-      );
+      addAvgRatingSelect(qb, 'profile');
 
     if (query) {
       // query tiene prioridad — busca en nombre, apellido y ocupación
@@ -122,30 +109,17 @@ export class ProfileColabService {
       .take(limit)
       .getRawAndEntities();
 
-    return {
-      data: entities.map((profile, i) => ({
-        id: profile.id,
-        userId: profile.userId,
-        description: profile.description,
-        experience: profile.experience,
-        verificationStatus: profile.verificationStatus,
-        avgRating: Math.round(Number(raw[i]?.avg_rating ?? 0) * 10) / 10,
-        occupations: profile.occupations.map((o) => ({
-          id: o.id,
-          name: o.name,
-          image: o.image,
-        })),
-        user: {
-          id: profile.user.id,
-          name: profile.user.name,
-          lastName: profile.user.lastName,
-          imageProfile: profile.user.imageProfile,
-        },
-      })),
-      total,
-      page,
-      lastPage: Math.ceil(total / limit),
-    };
+    const ratings = ratingsByColabId(raw, 'profile');
+
+return {
+  data: entities.map((profile) => ({
+    ...toColabPublicView(profile),
+    avgRating: ratings.get(profile.id) ?? 0,
+  })),
+  total,
+  page,
+  lastPage: Math.ceil(total / limit),
+};
   }
 
   async getMyProfile(userId: string) {

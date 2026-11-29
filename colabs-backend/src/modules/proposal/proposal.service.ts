@@ -20,6 +20,8 @@ import { ServiceRequestStatus } from 'src/common/enums/service-request-status.en
 import { NotificationService } from '../notification/notification.service';
 import { RedisService } from 'src/common/services/redis.service';
 import { CollabsGateway } from '../gateway/colabs.gateway';
+import { addAvgRatingSelect, ratingsByColabId } from '../profile-colab/helpers/avg-rating.helper';
+import { toColabPublicView } from '../profile-colab/mappers/colab-public.mapper';
 
 @Injectable()
 export class ProposalService {
@@ -335,40 +337,35 @@ export class ProposalService {
       throw new ForbiddenException('No tienes acceso a estas propuestas');
     }
 
-    const { entities, raw } = await this.proposalRepository
-      .createQueryBuilder('proposal')
-      .leftJoinAndSelect('proposal.serviceRequest', 'serviceRequest')
-      .leftJoinAndSelect('proposal.profileColab', 'profileColab')
-      .leftJoinAndSelect('profileColab.user', 'user')
-      .where('proposal.serviceRequestId = :serviceRequestId', {
-        serviceRequestId,
-      })
-      .andWhere('proposal.status = :proposalStatus', {
-        proposalStatus: ProposalStatus.PENDING,
-      })
-      .orderBy('proposal.amount', 'ASC')
-      .addSelect(
-        (sub) =>
-          sub
-            .select('AVG(cr.rating)', 'avg_rating')
-            .from(CommentRequest, 'cr')
-            .innerJoin(
-              Proposal,
-              'p',
-              'p.service_request_id = cr.service_request_id',
-            )
-            .where('p.profile_colab_id = profileColab.id')
-            .andWhere('cr.status = :status', { status: 'active' }),
-        'avg_rating',
-      )
-      .getRawAndEntities();
+    const qb = this.proposalRepository
+  .createQueryBuilder('proposal')
+  .leftJoinAndSelect('proposal.serviceRequest', 'serviceRequest')
+  .leftJoinAndSelect('proposal.profileColab', 'profileColab')
+  .leftJoinAndSelect('profileColab.user', 'user')
+  .where('proposal.serviceRequestId = :serviceRequestId', { serviceRequestId })
+  .andWhere('proposal.status = :proposalStatus', {
+    proposalStatus: ProposalStatus.PENDING,
+  })
+  .orderBy('proposal.amount', 'ASC');
 
-    entities.forEach((proposal, i) => {
-      (proposal as any).profileColab.averageRating =
-        Math.round(Number(raw[i]?.avg_rating ?? 0) * 10) / 10;
-    });
+    addAvgRatingSelect(qb, 'profileColab');
 
-    return entities;
+    const { entities, raw } = await qb.getRawAndEntities();
+    const ratings = ratingsByColabId(raw, 'profileColab');
+
+    return entities.map((proposal) => ({
+      id: proposal.id,
+      status: proposal.status,
+      createdAt: proposal.createdAt,
+      amount: proposal.amount,
+      profileColabId: proposal.profileColabId,
+      serviceRequestId: proposal.serviceRequestId,
+      profileColab: {
+        ...toColabPublicView(proposal.profileColab),
+        averageRating: ratings.get(proposal.profileColabId) ?? 0,
+      },
+      serviceRequest: proposal.serviceRequest,
+    }));
   }
 
   async accept(id: string, userId: string) {

@@ -11,6 +11,7 @@ import { CreateCommentRequestDto } from './dto/create-comment-request.dto';
 import { ServiceRequestStatus } from '../../common/enums/service-request-status.enum';
 import { ProposalStatus } from '../../common/enums/proposal-status.enum';
 import { CommentRequest } from '../service-request/entities/comment-request.entity';
+import { toReviewPublicView } from './mappers/review-public.mapper';
 
 @Injectable()
 export class CommentRequestService {
@@ -131,7 +132,7 @@ export class CommentRequestService {
     return {
       averageRating: Math.round(averageRating * 10) / 10,
       totalReviews: comments.length,
-      comments,
+      comments: comments.map(toReviewPublicView),
     };
   }
 }

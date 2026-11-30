@@ -8,14 +8,13 @@ export interface UserPublicView {
   imageProfile: string | null;
 }
 
-export interface ColabPublicView {
+export interface ColabBasicView {
   id: string;
   userId: string;
   description: string | null;
   experience: string | null;
   verificationStatus: string;
   occupations?: { id: string; name: string; image: string | null }[];
-  user: UserPublicView;
 }
 
 // que datos se muestran entre usuario
@@ -28,24 +27,30 @@ export function toUserPublicView(user: User): UserPublicView {
   };
 }
 
-/**
- * Única definición de qué datos de un colaborador ve otro usuario.
- * Lista de permitidos: una columna nueva en la entidad NO sale en la API
- * hasta que se agregue aquí a propósito.
- */
-export function toColabPublicView(profile: ProfileColab): ColabPublicView {
+
+export interface ColabPublicView extends ColabBasicView {
+  user: UserPublicView;
+}
+
+/** Datos públicos del colaborador, sin el usuario (para cuando ya viene anidado en él). */
+export function toColabBasicView(profile: ProfileColab): ColabBasicView {
   return {
     id: profile.id,
     userId: profile.userId,
     description: profile.description ?? null,
     experience: profile.experience ?? null,
     verificationStatus: profile.verificationStatus,
-    // Solo se incluye si la consulta cargó la relación
     occupations: profile.occupations?.map((o) => ({
       id: o.id,
       name: o.name,
       image: o.image ?? null,
     })),
+  };
+}
+
+export function toColabPublicView(profile: ProfileColab): ColabPublicView {
+  return {
+    ...toColabBasicView(profile),
     user: toUserPublicView(profile.user),
   };
 }

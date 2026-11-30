@@ -8,6 +8,8 @@ import { Repository } from 'typeorm';
 import { User } from './entities/user.entity';
 import { UserFollows } from './entities/user-follows.entity';
 import { UpdateProfileDto } from './dto/update-profile.dto';
+import { toPublicProfileView } from './mappers/public-profile.mapper';
+import { toUserPublicView } from '../profile-colab/mappers/colab-public.mapper';
 
 @Injectable()
 export class UsersService {
@@ -31,34 +33,24 @@ export class UsersService {
   }
 
   // Perfil público de otro usuario
-  async getPublicProfile(targetId: string, requesterId: string) {
-    const user = await this.userRepository.findOne({
-      where: { id: targetId },
-      relations: [
-        'profileColab',
-        'profileColab.occupations',
-        'profileColab.posts',
-      ],
-    });
+ async getPublicProfile(targetId: string, requesterId: string) {
+  const user = await this.userRepository.findOne({
+    where: { id: targetId },
+    relations: ['profileColab', 'profileColab.occupations'],
+  });
 
     if (!user) throw new NotFoundException('Usuario no encontrado');
 
-    // Si soy yo mismo → devuelvo todo
-    if (targetId === requesterId) return user;
-
-    // Si es demandante → solo datos básicos
-    if (!user.profileColab) {
-      return {
-        id: user.id,
-        name: user.name,
-        lastName: user.lastName,
-        imageProfile: user.imageProfile,
-        registrationDate: user.createdAt,
-      };
+    // Una cuenta desactivada no tiene perfil público (solo su dueño la ve)
+    if (user.status !== 'active' && targetId !== requesterId) {
+      throw new NotFoundException('Usuario no encontrado');
     }
 
-    // Si es colaborador → perfil completo público
-    return user;
+    // Mi propio perfil: devuelvo todo
+    if (targetId === requesterId) return user;
+
+    // Otros: solo la vista pública (demandante o colaborador)
+    return toPublicProfileView(user);
   }
 
   // Actualizar mi perfil
@@ -85,8 +77,8 @@ export class UsersService {
     return this.userRepository.save(user);
   }
 
-  // Seguir a un usuario
-  async follow(followerId: string, followingId: string) {
+    // Seguir a un usuario
+    async follow(followerId: string, followingId: string) {
     if (followerId === followingId) {
       throw new ForbiddenException('No puedes seguirte a ti mismo');
     }
@@ -134,17 +126,19 @@ export class UsersService {
 
   // Seguidores de un usuario
   async getFollowers(userId: string) {
-    return this.userFollowsRepository.find({
+    const rows = await this.userFollowsRepository.find({
       where: { followingId: userId },
       relations: ['follower'],
     });
+    return rows.map((row) => toUserPublicView(row.follower));
   }
 
   // A quiénes sigue un usuario
   async getFollowing(userId: string) {
-    return this.userFollowsRepository.find({
+    const rows = await this.userFollowsRepository.find({
       where: { followerId: userId },
       relations: ['following'],
     });
+    return rows.map((row) => toUserPublicView(row.following));
   }
 }

@@ -13,6 +13,7 @@ import { CreatePostDto } from './dto/create-post.dto';
 import { CreatePostCommentDto } from './dto/create-post-comment.dto';
 import { StorageService } from '../storage/storage.service';
 import { UploadKind } from '../storage/dto/presign-upload.dto';
+import { toPostCommentPublicView, toPostPublicView } from './mappers/post-public.mapper';
 
 @Injectable()
 export class PostService {
@@ -96,15 +97,8 @@ export class PostService {
 
   /// Mapeo compartido — garantiza el mismo shape en feed y favoritos
   private mapPosts(posts: Post[], userId: string) {
-    return posts.map((post) => ({
-      ...post,
-      likesCount: post.likes.length,
-      commentsCount: post.comments.length,
-      isLiked: post.likes.some((like) => like.userId === userId),
-      likes: undefined, // no mandamos el array completo
-      comments: undefined, // no mandamos el array completo
-    }));
-  }
+  return posts.map((post) => toPostPublicView(post, userId));
+}
 
   /// Posts likeados por el usuario, ordenados del like más reciente
   async findFavorites(userId: string, page: number = 1, limit: number = 10) {
@@ -149,10 +143,8 @@ export class PostService {
     if (!post) throw new NotFoundException('Post no encontrado');
 
     return {
-      ...post,
-      likesCount: post.likes.length,
-      commentsCount: post.comments.length,
-      isLiked: post.likes.some((like) => like.userId === userId),
+      ...toPostPublicView(post, userId),
+      comments: post.comments.map(toPostCommentPublicView),
     };
   }
 
@@ -219,10 +211,12 @@ export class PostService {
   }
 
   async findComments(postId: string) {
-    return this.postCommentRepository.find({
+    const comments = await this.postCommentRepository.find({
       where: { postId },
       relations: ['user'],
       order: { creationDate: 'DESC' },
     });
+
+    return comments.map(toPostCommentPublicView);
   }
 }

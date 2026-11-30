@@ -3,8 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { UserFavorite } from './entities/user-favorite.entity';
 import { ProfileColab } from '../profile-colab/entities/profile-colab.entity';
-import { CommentRequest } from '../service-request/entities/comment-request.entity';
-import { Proposal } from '../proposal/entities/proposal.entity';
+import { addAvgRatingSelect, ratingsByColabId } from '../profile-colab/helpers/avg-rating.helper';
+import { toColabPublicView } from '../profile-colab/mappers/colab-public.mapper';
 
 @Injectable()
 export class FavoriteService {
@@ -28,60 +28,27 @@ export class FavoriteService {
       return { data: [] };
     }
 
-    const { entities, raw } = await this.profileColabRepository
+        const qb = this.profileColabRepository
       .createQueryBuilder('profile')
       .leftJoinAndSelect('profile.user', 'user')
       .leftJoinAndSelect('profile.occupations', 'occupation')
       .where('profile.id IN (:...ids)', { ids })
-      .andWhere('profile.status = :status', { status: 'active' })
-      .addSelect(
-        (sub) =>
-          sub
-            .select('AVG(cr.rating)', 'avg_rating')
-            .from(CommentRequest, 'cr')
-            .innerJoin(
-              Proposal,
-              'p',
-              'p.service_request_id = cr.service_request_id',
-            )
-            .where('p.profile_colab_id = profile.id')
-            .andWhere('cr.status = :status', { status: 'active' }),
-        'avg_rating',
-      )
-      .getRawAndEntities();
+      .andWhere('profile.status = :status', { status: 'active' });
 
-    // Mantiene el orden en que fueron agregados — raw[i] alinea con entities[i]
-    const byId = new Map(
-      entities.map((p, i) => [
-        p.id,
-        {
-          profile: p,
-          avgRating: Math.round(Number(raw[i]?.avg_rating ?? 0) * 10) / 10,
-        },
-      ]),
-    );
+    addAvgRatingSelect(qb, 'profile');
+
+    const { entities, raw } = await qb.getRawAndEntities();
+    const ratings = ratingsByColabId(raw, 'profile');
+
+    // Mantiene el orden en que fueron agregados a favoritos
+    const byId = new Map(entities.map((p) => [p.id, p]));
 
     const data = ids
       .map((id) => byId.get(id))
-      .filter((entry) => entry !== undefined)
-      .map((entry) => ({
-        id: entry.profile.id,
-        userId: entry.profile.userId,
-        description: entry.profile.description,
-        experience: entry.profile.experience,
-        verificationStatus: entry.profile.verificationStatus,
-        avgRating: entry.avgRating,
-        occupations: entry.profile.occupations.map((o) => ({
-          id: o.id,
-          name: o.name,
-          image: o.image,
-        })),
-        user: {
-          id: entry.profile.user.id,
-          name: entry.profile.user.name,
-          lastName: entry.profile.user.lastName,
-          imageProfile: entry.profile.user.imageProfile,
-        },
+      .filter((p): p is ProfileColab => p !== undefined)
+      .map((p) => ({
+        ...toColabPublicView(p),
+        avgRating: ratings.get(p.id) ?? 0,
       }));
 
     return { data };

@@ -127,7 +127,7 @@ export class ServiceRequestService {
 
   /**
    * Emite la nueva solicitud a colaboradores cercanos (WebSocket + Redis)
-   * y crea notificaciones persistentes para los colaboradores de la ocupación.
+   * y crea notificaciones persistentes para esos mismos colaboradores.
    * Usado tanto al crear una solicitud como al reabrir una cancelada.
    */
   private async notifyNearbyRequest(
@@ -139,59 +139,48 @@ export class ServiceRequestService {
       saved.occupationId,
     );
 
-    // Filtrar por radio de 5km usando Haversine
-    const inRange = nearbyCollaborators.filter((colab) => {
-      const distance = this.haversineDistance(lat, lng, colab.lat, colab.lng);
-      return distance <= 5;
+    const recipients = nearbyCollaborators.filter((colab) => {
+      if (colab.userId === saved.userId) return false;
+      return this.haversineDistance(lat, lng, colab.lat, colab.lng) <= 5;
     });
 
-    // Notificar a cada colaborador en rango via WebSocket
-    if (inRange.length > 0) {
-      const collaboratorIds = inRange.map((c) => c.userId);
-      this.collabsGateway.emitNewServiceRequest(collaboratorIds, {
+    if (recipients.length === 0) return;
+
+    this.collabsGateway.emitNewServiceRequest(
+      recipients.map((colab) => colab.userId),
+      {
         id: saved.id,
         occupationId: saved.occupationId,
         direction: saved.direction,
         description: saved.description,
         lat,
         lng,
-      });
+      },
+    );
 
-      // Marcar colaboradores como busy en Redis
-      for (const colab of inRange) {
-        await this.redisService.setCollaboratorStatus(colab.userId, 'busy');
-      }
+    for (const colab of recipients) {
+      await this.redisService.setCollaboratorStatus(colab.userId, 'busy');
     }
 
-    // Notificación persistente a TODOS los colaboradores de la ocupación (aunque offline).
-    // Se excluye a sí mismo si el solicitante es colaborador de la misma ocupación.
     const occupation = await this.occupationRepository.findOne({
       where: { id: saved.occupationId },
     });
 
-    const targets = await this.profileColabRepository
-      .createQueryBuilder('pc')
-      .innerJoin('pc.occupations', 'occ')
-      .where('occ.id = :occupationId', { occupationId: saved.occupationId })
-      .andWhere('pc.userId != :userId', { userId: saved.userId })
-      .getMany();
+    const occupationName = occupation?.name ?? 'Servicio';
+    const notifications = recipients.map((recipient) =>
+      this.notificationService.notify({
+        userId: recipient.userId,
+        type: 'service_request_new',
+        title: `Nueva solicitud: ${occupationName}`,
+        body: saved.description ?? saved.direction ?? '',
+        entityType: 'service_request',
+        entityId: saved.id,
+      }),
+    );
 
-    if (targets.length > 0) {
-      const occupationName = occupation?.name ?? 'Servicio';
-      const notifications = targets.map((target) =>
-        this.notificationService.notify({
-          userId: target.userId,
-          type: 'service_request_new',
-          title: `Nueva solicitud: ${occupationName}`,
-          body: saved.description ?? saved.direction ?? '',
-          entityType: 'service_request',
-          entityId: saved.id,
-        }),
-      );
-      // Procesar en lotes para evitar saturar la conexión
-      for (let i = 0; i < notifications.length; i += 50) {
-        await Promise.all(notifications.slice(i, i + 50));
-      }
+    // Procesar en lotes para evitar saturar la conexión
+    for (let i = 0; i < notifications.length; i += 50) {
+      await Promise.allSettled(notifications.slice(i, i + 50));
     }
   }
 

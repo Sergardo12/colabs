@@ -17,6 +17,7 @@ import { AcceptOfferDto } from './dto/accept-offer.dto';
 import { ServiceRequestStatus } from '../../common/enums/service-request-status.enum';
 import { CollabsGateway } from '../gateway/colabs.gateway';
 import { ProposalService } from '../proposal/proposal.service';
+import { toConversationView } from './mapeers/conversation-public.mapper';
 
 @Injectable()
 export class ConversationService {
@@ -106,32 +107,39 @@ export class ConversationService {
 
     const { entities, raw } = conversations;
 
-    // Agregar unreadCount y lastMessageAt a cada conversación
-    const result = await Promise.all(
-      entities.map(async (conversation, index) => {
-        const unreadCount = await this.messageRepository.count({
-          where: {
-            conversationId: conversation.id,
-            isRead: false,
-            senderId:
-              conversation.userId === userId
-                ? conversation.profileColab.userId
-                : conversation.userId,
-          },
-        });
+    // raw trae una fila por (conversación, ocupación): se empareja por id, no por posición
+    const lastMessageAtById = new Map<string, string | null>();
+      for (const row of raw) {
+        if (!lastMessageAtById.has(row.conversation_id)) {
+          lastMessageAtById.set(row.conversation_id, row.last_message_at);
+        }
+      }
 
-        return {
-          ...conversation,
-          lastMessageAt: raw[index]?.last_message_at ?? conversation.createdAt,
-          unreadCount,
-        };
-      }),
-    );
+        return Promise.all(
+          entities.map(async (conversation) => {
+            const unreadCount = await this.messageRepository.count({
+              where: {
+                conversationId: conversation.id,
+                isRead: false,
+                senderId:
+                  conversation.userId === userId
+                    ? conversation.profileColab.userId
+                    : conversation.userId,
+              },
+            });
 
-    return result;
+          return {
+            ...toConversationView(conversation),
+            lastMessageAt:
+              lastMessageAtById.get(conversation.id) ?? conversation.createdAt,
+            unreadCount,
+          };
+        }),
+      );
   }
 
-  async findOne(id: string, userId: string) {
+  // Carga la entidad verificando que el usuario participa (uso interno)
+  private async loadAsParticipant(id: string, userId: string) {
     const conversation = await this.conversationRepository.findOne({
       where: { id },
       relations: [
@@ -145,7 +153,6 @@ export class ConversationService {
     if (!conversation)
       throw new NotFoundException('Conversación no encontrada');
 
-    // Verificar que el usuario es parte de la conversación
     const isParticipant =
       conversation.userId === userId ||
       conversation.profileColab.userId === userId;
@@ -156,13 +163,18 @@ export class ConversationService {
 
     return conversation;
   }
+  // Respuesta pública de una conversación.
+  async findOne(id: string, userId: string) {
+    const conversation = await this.loadAsParticipant(id, userId);
+    return toConversationView(conversation);
+  }
 
   async sendMessage(
     conversationId: string,
     userId: string,
     dto: SendMessageDto,
   ) {
-    const conversation = await this.findOne(conversationId, userId);
+    const conversation = await this.loadAsParticipant(conversationId, userId);
 
     if (conversation.status === 'closed' || conversation.status === 'expired') {
       throw new ForbiddenException('Esta conversación está cerrada');
@@ -209,7 +221,7 @@ export class ConversationService {
   }
 
   async findMessages(conversationId: string, userId: string) {
-    await this.findOne(conversationId, userId);
+    await this.loadAsParticipant(conversationId, userId);
 
     // Marca mensajes como leídos
     await this.messageRepository
@@ -222,7 +234,6 @@ export class ConversationService {
 
     return this.messageRepository.find({
       where: { conversationId },
-      relations: ['sender'],
       order: { createdAt: 'ASC' },
     });
   }
@@ -307,7 +318,7 @@ export class ConversationService {
   }
 
   async sendQuote(conversationId: string, userId: string, amount: number) {
-    const conversation = await this.findOne(conversationId, userId);
+    const conversation = await this.loadAsParticipant(conversationId, userId);
 
     // Flow A: el chat está vinculado a una solicitud de servicio (no a un post)
     if (!conversation.serviceRequestId || conversation.postId) {
@@ -390,7 +401,7 @@ export class ConversationService {
   }
 
   async acceptQuote(conversationId: string, userId: string) {
-    const conversation = await this.findOne(conversationId, userId);
+    const conversation = await this.loadAsParticipant(conversationId, userId);
 
     if (!conversation.serviceRequestId || conversation.postId) {
       throw new ForbiddenException(
@@ -408,7 +419,7 @@ export class ConversationService {
   }
 
   async rejectQuote(conversationId: string, userId: string) {
-    const conversation = await this.findOne(conversationId, userId);
+    const conversation = await this.loadAsParticipant(conversationId, userId);
 
     if (!conversation.serviceRequestId || conversation.postId) {
       throw new ForbiddenException(

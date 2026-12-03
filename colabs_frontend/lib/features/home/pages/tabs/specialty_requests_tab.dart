@@ -108,7 +108,7 @@ class _SpecialtyRequestsTabState extends State<SpecialtyRequestsTab> {
                             const SizedBox(height: AppSizes.paddingM),
                             Text(
                               'Activa tu disponibilidad para ver solicitudes '
-                              'cercanas. Puedes hacerlo desde el menú lateral.',
+                              'cercanas.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: context.colors.textSecondary,

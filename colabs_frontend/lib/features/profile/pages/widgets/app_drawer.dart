@@ -320,21 +320,15 @@ class _AppDrawerState extends State<AppDrawer> {
                                   ? context.colors.primary
                                   : Theme.of(context).iconTheme.color,
                             ),
-                            title: Text(
-                              'Disponible para servicios',
-                              style: TextStyle(
-                                color: context.colors.textPrimary,
-                                fontSize: AppSizes.fontL,
-                              ),
-                            ),
-                            subtitle: availabilityState.isUpdating
+                            title: availabilityState.isUpdating
                                 ? const Text('Actualizando ubicación…')
                                 : Text(
                                     availabilityState.isOnline
-                                        ? 'Recibiendo solicitudes cerca de ti'
-                                        : 'No aparecerás en solicitudes cercanas',
+                                        ? 'Disponible'
+                                        : 'Ocupado',
                                     style: TextStyle(
-                                      color: context.colors.textSecondary,
+                                      color: context.colors.textPrimary,
+                                      fontSize: AppSizes.fontL,
                                     ),
                                   ),
                           );

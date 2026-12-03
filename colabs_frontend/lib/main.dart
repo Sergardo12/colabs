@@ -11,8 +11,10 @@ import 'features/auth/data/auth_service.dart';
 import 'features/home/bloc/home_bloc.dart';
 import 'features/home/data/home_repository.dart';
 import 'features/home/data/home_service.dart';
+import 'features/profile/bloc/availability_bloc.dart';
 import 'features/profile/bloc/profile_bloc.dart';
 import 'features/profile/bloc/report_colab_bloc.dart';
+import 'features/profile/data/availability_repository.dart';
 import 'features/profile/data/profile_repository.dart';
 import 'features/profile/data/profile_service.dart';
 import 'features/public_profile/bloc/public_profile_bloc.dart';
@@ -47,6 +49,7 @@ import 'features/notifications/bloc/notification_bloc.dart';
 import 'features/notifications/data/notification_repository.dart';
 import 'features/notifications/data/notification_service.dart';
 import 'core/bloc/theme/theme_bloc.dart';
+import 'core/services/location_service.dart';
 import 'core/storage/theme_repository.dart';
 
 Future<void> main() async {
@@ -87,6 +90,11 @@ Future<void> main() async {
     secureStorage: secureStorage,
   );
 
+  // Availability
+  final availabilityRepository = AvailabilityRepository(
+    profileRepository: profileRepository,
+  );
+
   // Search
   final searchService = SearchService(dio);
   final searchRepository = SearchRepository(
@@ -111,44 +119,44 @@ Future<void> main() async {
   );
 
   // Service Request
-  final serviceRequestService    = ServiceRequestService(dio);
+  final serviceRequestService = ServiceRequestService(dio);
   final serviceRequestRepository = ServiceRequestRepository(
-    service:       serviceRequestService,
+    service: serviceRequestService,
     secureStorage: secureStorage,
   );
 
-// Public Profile
-final publicProfileRepository = PublicProfileRepository(
-  profileService: profileService,
-  homeService:    homeService,
-  secureStorage:  secureStorage,
-);
+  // Public Profile
+  final publicProfileRepository = PublicProfileRepository(
+    profileService: profileService,
+    homeService: homeService,
+    secureStorage: secureStorage,
+  );
 
   // Favorites
   final favoriteService = FavoriteService(dio);
   final favoriteRepository = FavoriteRepository(
     favoriteService: favoriteService,
-    secureStorage:   secureStorage,
+    secureStorage: secureStorage,
   );
 
   // Posts favoritos
-  final postFavoriteService    = PostFavoriteService(dio);
+  final postFavoriteService = PostFavoriteService(dio);
   final postFavoriteRepository = PostFavoriteRepository(
     postFavoriteService: postFavoriteService,
-    secureStorage:       secureStorage,
+    secureStorage: secureStorage,
   );
 
   // Notificaciones
   final notificationService = NotificationService(dio);
   final notificationRepository = NotificationRepository(
     notificationService: notificationService,
-    secureStorage:       secureStorage,
+    secureStorage: secureStorage,
   );
 
   // Support
-  final supportService    = SupportService(dio);
+  final supportService = SupportService(dio);
   final supportRepository = SupportRepository(
-    service:       supportService,
+    service: supportService,
     secureStorage: secureStorage,
   );
 
@@ -162,73 +170,74 @@ final publicProfileRepository = PublicProfileRepository(
         RepositoryProvider<BecomeColabRepository>(
           create: (_) => becomeColabRepository,
         ),
-        RepositoryProvider<SupportRepository>(
-          create: (_) => supportRepository,
-        ),
-        RepositoryProvider<ProfileRepository>(
-          create: (_) => profileRepository,
-        ),
-        RepositoryProvider<ChatRepository>(
-          create: (_) => chatRepository,
-        ),
+        RepositoryProvider<SupportRepository>(create: (_) => supportRepository),
+        RepositoryProvider<ProfileRepository>(create: (_) => profileRepository),
+        RepositoryProvider<ChatRepository>(create: (_) => chatRepository),
         RepositoryProvider<StatisticsRepository>(
           create: (_) => statisticsRepository,
         ),
       ],
       child: MultiBlocProvider(
-      providers: [
-        BlocProvider(
-          create: (_) => ThemeBloc(
-            themeRepository: themeRepository,
-            initialIsDark:  initialIsDark,
+        providers: [
+          BlocProvider(
+            create: (_) => ThemeBloc(
+              themeRepository: themeRepository,
+              initialIsDark: initialIsDark,
+            ),
           ),
-        ),
-        BlocProvider(create: (_) => AuthBloc(authRepository: authRepository)),
-        BlocProvider(create: (_) => HomeBloc(homeRepository: homeRepository)),
-        BlocProvider(
-          create: (_) => ProfileBloc(profileRepository: profileRepository),
-        ),
-        BlocProvider(
-          create: (_) => SearchBloc(searchRepository: searchRepository),
-        ),
-        BlocProvider(
-          create: (_) => BecomeColabBloc(repository: becomeColabRepository),
-        ),
-        BlocProvider(
-          create: (_) =>
-              EditColabProfileBloc(profileRepository: profileRepository),
-        ),
-        BlocProvider(
-          create: (_) => PublicProfileBloc(repository: publicProfileRepository),
-        ),
-        BlocProvider(create: (_) => ChatBloc(chatRepository: chatRepository)),
-        BlocProvider(
-          create: (_) => FavoritesBloc(repository: favoriteRepository),
-        ),
-        BlocProvider(
-          create: (_) =>
-              PostFavoritesBloc(postFavoriteRepository: postFavoriteRepository),
-        ),
-        BlocProvider(
-          create: (_) => ServiceRequestBloc(
-            repository: serviceRequestRepository,
+          BlocProvider(create: (_) => AuthBloc(authRepository: authRepository)),
+          BlocProvider(create: (_) => HomeBloc(homeRepository: homeRepository)),
+          BlocProvider(
+            create: (_) => ProfileBloc(profileRepository: profileRepository),
           ),
-        ),
-        BlocProvider(
-          create: (_) => ReportColabBloc(
-            serviceRequestRepository: serviceRequestRepository,
-            supportRepository: supportRepository,
+          BlocProvider(
+            create: (_) => AvailabilityBloc(
+              repository: availabilityRepository,
+              locationService: LocationService(),
+            ),
           ),
-        ),
-        BlocProvider(
-          create: (_) => RequestMapBloc(repository: becomeColabRepository),
-        ),
-        BlocProvider(
-          create: (_) => NotificationBloc(
-            notificationRepository: notificationRepository,
+          BlocProvider(
+            create: (_) => SearchBloc(searchRepository: searchRepository),
           ),
-        ),
-      ],
+          BlocProvider(
+            create: (_) => BecomeColabBloc(repository: becomeColabRepository),
+          ),
+          BlocProvider(
+            create: (_) =>
+                EditColabProfileBloc(profileRepository: profileRepository),
+          ),
+          BlocProvider(
+            create: (_) =>
+                PublicProfileBloc(repository: publicProfileRepository),
+          ),
+          BlocProvider(create: (_) => ChatBloc(chatRepository: chatRepository)),
+          BlocProvider(
+            create: (_) => FavoritesBloc(repository: favoriteRepository),
+          ),
+          BlocProvider(
+            create: (_) => PostFavoritesBloc(
+              postFavoriteRepository: postFavoriteRepository,
+            ),
+          ),
+          BlocProvider(
+            create: (_) =>
+                ServiceRequestBloc(repository: serviceRequestRepository),
+          ),
+          BlocProvider(
+            create: (_) => ReportColabBloc(
+              serviceRequestRepository: serviceRequestRepository,
+              supportRepository: supportRepository,
+            ),
+          ),
+          BlocProvider(
+            create: (_) => RequestMapBloc(repository: becomeColabRepository),
+          ),
+          BlocProvider(
+            create: (_) => NotificationBloc(
+              notificationRepository: notificationRepository,
+            ),
+          ),
+        ],
         child: const ColabsApp(),
       ),
     ),

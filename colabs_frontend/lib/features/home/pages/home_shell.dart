@@ -7,6 +7,8 @@ import '../../favorites/bloc/favorites_bloc.dart';
 import '../../favorites/bloc/favorites_event.dart';
 import '../../favorites/bloc/post_favorites_bloc.dart';
 import '../../favorites/bloc/post_favorites_event.dart';
+import '../../profile/bloc/availability_bloc.dart';
+import '../../profile/bloc/availability_event.dart';
 import '../../profile/bloc/profile_bloc.dart';
 import '../../profile/bloc/profile_event.dart';
 import '../../profile/bloc/profile_state.dart';
@@ -62,15 +64,15 @@ class _HomeShellState extends State<HomeShell> {
     chatRepository.onNewNotification((data) {
       final notification = NotificationModel.fromJson(data);
       context.read<NotificationBloc>().add(
-            NotificationPushReceived(notification),
-          );
+        NotificationPushReceived(notification),
+      );
       // Actualiza el contador de propuestas en My Requests
       context.read<ServiceRequestBloc>().add(const MyRequestsLoadRequested());
       // Si el colaborador fue aceptado, refresca sus solicitudes de especialidad
       if (data['type'] == 'proposal_accepted') {
-        context
-            .read<ServiceRequestBloc>()
-            .add(const NearbyRequestsLoadRequested());
+        context.read<ServiceRequestBloc>().add(
+          const NearbyRequestsLoadRequested(),
+        );
         // Refresca las conversaciones para que el canal y el ícono de chat
         // estén disponibles en la tarjeta aceptada
         context.read<ChatBloc>().add(const ConversationsLoadRequested());
@@ -83,9 +85,9 @@ class _HomeShellState extends State<HomeShell> {
       // Si la contraparte canceló el servicio, refleja el nuevo estado en
       // HEAD 3 (Mis solicitudes) y HEAD 4 (Solicitudes según especialidad).
       if (data['type'] == 'service_cancelled') {
-        context
-            .read<ServiceRequestBloc>()
-            .add(const NearbyRequestsLoadRequested());
+        context.read<ServiceRequestBloc>().add(
+          const NearbyRequestsLoadRequested(),
+        );
         context.read<ChatBloc>().add(const ConversationsLoadRequested());
       }
     });
@@ -103,10 +105,22 @@ class _HomeShellState extends State<HomeShell> {
           } catch (_) {}
         }
         // Refresca notificaciones + contador al volver
-        context.read<NotificationBloc>().add(const NotificationsLoadRequested());
+        context.read<NotificationBloc>().add(
+          const NotificationsLoadRequested(),
+        );
         context.read<ServiceRequestBloc>().add(const MyRequestsLoadRequested());
+        final profileState = context.read<ProfileBloc>().state;
+        if (profileState is ProfileSuccess && profileState.colab != null) {
+          context.read<AvailabilityBloc>().add(
+            const AvailabilityResumeRequested(),
+          );
+        }
       },
       onHide: () {
+        // Solo pausa el heartbeat: el socket al desconectarse borra la clave Redis.
+        context.read<AvailabilityBloc>().add(
+          const AvailabilityPauseRequested(),
+        );
         // En background: desconecta para ahorrar batería / recursos
         chatRepository.disconnect();
       },
@@ -127,6 +141,11 @@ class _HomeShellState extends State<HomeShell> {
       },
       listener: (context, profileState) {
         if (profileState is ProfileSuccess) {
+          if (profileState.colab != null) {
+            context.read<AvailabilityBloc>().add(
+              const AvailabilityRestoreRequested(),
+            );
+          }
           final chatRepository = context.read<ChatRepository>();
           if (!chatRepository.isSocketConnected) {
             chatRepository.connectSocket().then((_) {
@@ -177,12 +196,12 @@ class _HomeShellState extends State<HomeShell> {
                 setState(() => _currentIndex = index);
 
                 if (index == 4 && !isColab) {
-                  context
-                      .read<FavoritesBloc>()
-                      .add(const FavoritesLoadRequested());
-                  context
-                      .read<PostFavoritesBloc>()
-                      .add(const PostFavoritesLoadRequested());
+                  context.read<FavoritesBloc>().add(
+                    const FavoritesLoadRequested(),
+                  );
+                  context.read<PostFavoritesBloc>().add(
+                    const PostFavoritesLoadRequested(),
+                  );
                 }
               },
             ),

@@ -3,9 +3,10 @@ import {
   NotFoundException,
   ForbiddenException,
   ConflictException,
+  BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, In } from 'typeorm';
 import { Conversation } from './entities/conversation.entity';
 import { Message } from '../message/entities/message.entity';
 import { ProfileColab } from '../profile-colab/entities/profile-colab.entity';
@@ -17,7 +18,8 @@ import { AcceptOfferDto } from './dto/accept-offer.dto';
 import { ServiceRequestStatus } from '../../common/enums/service-request-status.enum';
 import { CollabsGateway } from '../gateway/colabs.gateway';
 import { ProposalService } from '../proposal/proposal.service';
-import { toConversationView } from './mapeers/conversation-public.mapper';
+import { toConversationView } from './mappers/conversation-public.mapper';
+import { Post } from '../post/entities/post.entity';
 
 @Injectable()
 export class ConversationService {
@@ -39,17 +41,41 @@ export class ConversationService {
 
     private collabsGateway: CollabsGateway,
     private proposalService: ProposalService,
+
+    @InjectRepository(Post)
+    private postRepository: Repository<Post>,
   ) {}
 
   async create(userId: string, dto: CreateConversationDto) {
     // Verificar que el colaborador existe
     const profileColab = await this.profileColabRepository.findOne({
       where: { id: dto.profileColabId },
-      relations: ['occupations'],
+      relations: ['occupations', 'user'],
     });
 
-    if (!profileColab) {
+    if (
+      !profileColab ||
+      profileColab.status !== 'active' ||
+      profileColab.user.status !== 'active'
+    ) {
       throw new NotFoundException('Colaborador no encontrado');
+    }
+    // Verificar que el usuario no está intentando iniciar una conversación consigo mismo
+    if (profileColab.userId === userId) {
+      throw new BadRequestException(
+        'No puedes iniciar una conversación contigo mismo',
+      );
+    }
+
+    if (dto.postId) {
+      const post = await this.postRepository.findOne({
+        where: { id: dto.postId },
+      });
+      if (!post || post.profileColabId !== dto.profileColabId) {
+        throw new BadRequestException(
+          'El post no pertenece a este colaborador',
+        );
+      }
     }
 
     // Verificar que no existe ya una conversación activa en este mismo canal
@@ -58,7 +84,7 @@ export class ConversationService {
       where: {
         userId,
         profileColabId: dto.profileColabId,
-        status: 'open',
+        status: In(['open', 'offer_sent']),
         ...(dto.postId ? { postId: dto.postId } : {}),
       },
     });
@@ -109,33 +135,33 @@ export class ConversationService {
 
     // raw trae una fila por (conversación, ocupación): se empareja por id, no por posición
     const lastMessageAtById = new Map<string, string | null>();
-      for (const row of raw) {
-        if (!lastMessageAtById.has(row.conversation_id)) {
-          lastMessageAtById.set(row.conversation_id, row.last_message_at);
-        }
+    for (const row of raw) {
+      if (!lastMessageAtById.has(row.conversation_id)) {
+        lastMessageAtById.set(row.conversation_id, row.last_message_at);
       }
+    }
 
-        return Promise.all(
-          entities.map(async (conversation) => {
-            const unreadCount = await this.messageRepository.count({
-              where: {
-                conversationId: conversation.id,
-                isRead: false,
-                senderId:
-                  conversation.userId === userId
-                    ? conversation.profileColab.userId
-                    : conversation.userId,
-              },
-            });
+    return Promise.all(
+      entities.map(async (conversation) => {
+        const unreadCount = await this.messageRepository.count({
+          where: {
+            conversationId: conversation.id,
+            isRead: false,
+            senderId:
+              conversation.userId === userId
+                ? conversation.profileColab.userId
+                : conversation.userId,
+          },
+        });
 
-          return {
-            ...toConversationView(conversation),
-            lastMessageAt:
-              lastMessageAtById.get(conversation.id) ?? conversation.createdAt,
-            unreadCount,
-          };
-        }),
-      );
+        return {
+          ...toConversationView(conversation),
+          lastMessageAt:
+            lastMessageAtById.get(conversation.id) ?? conversation.createdAt,
+          unreadCount,
+        };
+      }),
+    );
   }
 
   // Carga la entidad verificando que el usuario participa (uso interno)
@@ -182,9 +208,15 @@ export class ConversationService {
 
     // Si es una oferta — solo el colaborador puede enviarla
     if (dto.type === MessageType.OFFER) {
+      if (conversation.status === 'accepted') {
+        throw new ForbiddenException(
+          'Ya se aceptó una oferta en esta conversación',
+        );
+      }
       // Flow A: las cotizaciones de una solicitud de servicio se envían con el
       // endpoint dedicado (POST /conversations/:id/quote). Esto protege el
       // estado de la conversación frente al flujo de ofertas (Flow B).
+
       if (conversation.serviceRequestId && !conversation.postId) {
         throw new ForbiddenException(
           'Usa la opción "Enviar cotización" para solicitudes de servicio',

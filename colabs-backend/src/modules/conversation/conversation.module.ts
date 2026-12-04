@@ -9,6 +9,7 @@ import { ServiceRequest } from '../service-request/entities/service-request.enti
 import { Occupation } from '../occupation/entities/occupation.entity';
 import { GatewayModule } from '../gateway/gateway.module';
 import { ProposalModule } from '../proposal/proposal.module';
+import { Post } from '../post/entities/post.entity';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { ProposalModule } from '../proposal/proposal.module';
       ProfileColab,
       ServiceRequest,
       Occupation,
+      Post,
     ]),
     GatewayModule,
     ProposalModule,

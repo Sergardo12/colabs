@@ -175,7 +175,6 @@ describe('ServiceRequestService.create — Flujo A recipients', () => {
   };
   let redisService: {
     findNearbyCollaborators: jest.Mock<Promise<NearbyCollaborator[]>, [string]>;
-    setCollaboratorStatus: jest.Mock<Promise<void>, [string, string]>;
   };
   let gateway: {
     emitNewServiceRequest: jest.Mock<void, [string[], Record<string, unknown>]>;
@@ -231,10 +230,7 @@ describe('ServiceRequestService.create — Flujo A recipients', () => {
       findNearbyCollaborators: jest.fn<
         Promise<NearbyCollaborator[]>,
         [string]
-      >(),
-      setCollaboratorStatus: jest
-        .fn<Promise<void>, [string, string]>()
-        .mockResolvedValue(undefined),
+      >()
     };
 
     gateway = {
@@ -273,8 +269,6 @@ describe('ServiceRequestService.create — Flujo A recipients', () => {
   const emittedUserIds = () =>
     gateway.emitNewServiceRequest.mock.calls[0]?.[0] ?? [];
 
-  const busyUserIds = () =>
-    redisService.setCollaboratorStatus.mock.calls.map(([userId]) => userId);
 
   it('no notifica a un colaborador offline (sin clave en Redis)', async () => {
     redisService.findNearbyCollaborators.mockResolvedValue([near]);
@@ -288,7 +282,6 @@ describe('ServiceRequestService.create — Flujo A recipients', () => {
     expect(notifiedUserIds()).toEqual([nearId]);
     expect(notifiedUserIds()).not.toContain(offlineId);
     expect(emittedUserIds()).toEqual([nearId]);
-    expect(busyUserIds()).toEqual([nearId]);
     expect(profileColabRepository.createQueryBuilder).not.toHaveBeenCalled();
   });
 
@@ -312,15 +305,6 @@ describe('ServiceRequestService.create — Flujo A recipients', () => {
       [nearId],
       expect.objectContaining({ id: saved.id, occupationId }),
     );
-    expect(redisService.setCollaboratorStatus).toHaveBeenCalledWith(
-      nearId,
-      'busy',
-    );
-    expect(
-      redisService.findNearbyCollaborators.mock.invocationCallOrder[0],
-    ).toBeLessThan(
-      redisService.setCollaboratorStatus.mock.invocationCallOrder[0],
-    );
   });
 
   it('no notifica al colaborador online a más de 5 km', async () => {
@@ -331,7 +315,6 @@ describe('ServiceRequestService.create — Flujo A recipients', () => {
     expect(notifiedUserIds()).toEqual([nearId]);
     expect(notifiedUserIds()).not.toContain(farId);
     expect(emittedUserIds()).toEqual([nearId]);
-    expect(busyUserIds()).toEqual([nearId]);
   });
 
   it('nunca notifica ni emite al solicitante', async () => {
@@ -341,19 +324,16 @@ describe('ServiceRequestService.create — Flujo A recipients', () => {
 
     expect(notifiedUserIds()).toEqual([nearId]);
     expect(emittedUserIds()).toEqual([nearId]);
-    expect(busyUserIds()).toEqual([nearId]);
     expect(notifiedUserIds()).not.toContain(requesterId);
     expect(emittedUserIds()).not.toContain(requesterId);
-    expect(busyUserIds()).not.toContain(requesterId);
   });
 
-  it('sin destinatarios no emite, no marca busy, no notifica y no consulta la ocupación', async () => {
+  it('sin destinatarios no emite, no notifica y no consulta la ocupación', async () => {
     redisService.findNearbyCollaborators.mockResolvedValue([]);
 
     await createRequest();
 
     expect(gateway.emitNewServiceRequest).not.toHaveBeenCalled();
-    expect(redisService.setCollaboratorStatus).not.toHaveBeenCalled();
     expect(notificationService.notify).not.toHaveBeenCalled();
     expect(occupationRepository.findOne).not.toHaveBeenCalled();
     expect(profileColabRepository.createQueryBuilder).not.toHaveBeenCalled();
@@ -372,6 +352,5 @@ describe('ServiceRequestService.create — Flujo A recipients', () => {
     expect(notificationService.notify).toHaveBeenCalledTimes(2);
     expect(notifiedUserIds()).toEqual([nearId, near2Id]);
     expect(emittedUserIds()).toEqual([nearId, near2Id]);
-    expect(busyUserIds()).toEqual([nearId, near2Id]);
   });
 });

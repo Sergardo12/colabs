@@ -52,6 +52,7 @@ export class ServiceRequestService {
     private collabsGateway: CollabsGateway,
   ) {}
 
+  // Crea la solicitud en pending y la distribuye: Flujo C (directa) si viene profileColabId, o Flujo A (colaboradores cercanos a 5 km) si no.
   async create(userId: string, dto: CreateServiceRequestDto) {
     // Crear la solicitud con PostGIS
     const serviceRequest = this.serviceRequestRepository.create({
@@ -139,6 +140,7 @@ export class ServiceRequestService {
       saved.occupationId,
     );
 
+    // Filtra los colaboradores que están a menos de 5km y no son el mismo usuario que creó la solicitud
     const recipients = nearbyCollaborators.filter((colab) => {
       if (colab.userId === saved.userId) return false;
       return this.haversineDistance(lat, lng, colab.lat, colab.lng) <= 5;
@@ -157,10 +159,6 @@ export class ServiceRequestService {
         lng,
       },
     );
-
-    for (const colab of recipients) {
-      await this.redisService.setCollaboratorStatus(colab.userId, 'busy');
-    }
 
     const occupation = await this.occupationRepository.findOne({
       where: { id: saved.occupationId },
@@ -184,127 +182,7 @@ export class ServiceRequestService {
     }
   }
 
-  async findMyRequests(userId: string) {
-    const requests = await this.serviceRequestRepository.find({
-      where: { userId },
-      relations: [
-        'occupation',
-        'proposals',
-        'proposals.profileColab',
-        'proposals.profileColab.user',
-      ],
-      order: { creationDate: 'DESC' },
-    });
-
-    // Ids de solicitudes que ya generaron una reapertura. Una solicitud
-    // cancelada solo puede reabrirse una vez.
-    const reopenedSourceIds = new Set(
-      requests
-        .map((request) => request.reopenedFromId)
-        .filter((id): id is string => Boolean(id)),
-    );
-
-    // Añade el número de propuestas/cotizaciones pendientes recibidas por solicitud
-    return requests.map(({ proposals, ...request }) => ({
-      ...request,
-      proposals: proposals?.map((proposal) => ({
-        ...proposal,
-        profileColab: proposal.profileColab
-          ? toColabPublicView(proposal.profileColab)
-          : undefined,
-      })),
-      proposalsCount:
-        proposals?.filter((p) => p.status === ProposalStatus.PENDING).length ?? 0,
-      hasBeenReopened: reopenedSourceIds.has(request.id),
-    }));
-  }
-
-  /**
-   * Servicios cancelados del usuario autenticado que tuvieron colaborador
-   * ganador. Cubre:
-   * - Flujo C/directo: profileColabId se guarda al crear la solicitud.
-   * - Flujo A/B: el ganador está en la propuesta aceptada (el accept actual
-   *   no persiste profile_colab_id en service_requests).
-   * Se excluyen los cancelados en pending sin colaborador.
-   */
-  async findCancelledWithColab(userId: string, search?: string) {
-    const qb = this.serviceRequestRepository
-      .createQueryBuilder('sr')
-      .leftJoinAndSelect('sr.occupation', 'occupation')
-      .leftJoinAndSelect(
-        'sr.proposals',
-        'winnerProposal',
-        'winnerProposal.status = :acceptedStatus',
-        { acceptedStatus: ProposalStatus.ACCEPTED },
-      )
-      .where('sr.userId = :userId', { userId })
-      .andWhere('sr.status = :status', {
-        status: ServiceRequestStatus.CANCELLED,
-      })
-      .andWhere(
-        `(
-          sr.profile_colab_id IS NOT NULL
-          OR EXISTS (
-            SELECT 1
-            FROM proposals p
-            WHERE p.service_request_id = sr.id
-              AND p.status = :acceptedStatus
-          )
-        )`,
-        { acceptedStatus: ProposalStatus.ACCEPTED },
-      ).andWhere(`
-        NOT EXISTS (
-          SELECT 1
-          FROM reports r
-          WHERE r.service_request_id = sr.id
-        )
-      `);
-
-    const term = search?.trim();
-    if (term) {
-      qb.andWhere(
-        '(occupation.name ILIKE :search OR sr.description ILIKE :search)',
-        { search: `%${term}%` },
-      );
-    }
-
-    const requests = await qb.orderBy('sr.creationDate', 'DESC').getMany();
-
-    return requests.flatMap((request) => {
-      const winnerProfileColabId =
-        request.profileColabId ??
-        request.proposals?.find(
-          (proposal) => proposal.status === (ProposalStatus.ACCEPTED as string),
-        )?.profileColabId;
-
-      if (!winnerProfileColabId) return [];
-
-      return [
-        {
-          id: request.id,
-          description: request.description ?? '',
-          profileColabId: winnerProfileColabId,
-          occupation: {
-            id: request.occupation?.id ?? request.occupationId,
-            name: request.occupation?.name ?? '',
-            image: request.occupation?.image ?? null,
-          },
-        },
-      ];
-    });
-  }
-
-  async findOne(id: string, userId: string) {
-    const request = await this.serviceRequestRepository.findOne({
-      where: { id },
-      relations: ['occupation', 'proposals', 'proposals.profileColab'],
-    });
-
-    if (!request) throw new NotFoundException('Solicitud no encontrada');
-
-    return request;
-  }
-
+  // Tablero del colaborador: solicitudes pending a 5 km de su ubicación en Redis, más los trabajos en los que fue elegido.
   async findNearby(userId: string) {
     // Obtener ubicación del colaborador desde Redis
     const location = await this.redisService.getCollaboratorLocation(userId);
@@ -439,6 +317,55 @@ export class ServiceRequestService {
     return [...active, ...pending, ...completed];
   }
 
+  // Solicitudes del demandante con sus propuestas (colaboradores en vista pública), el contador de pendientes y si ya fue reabierta.
+  async findMyRequests(userId: string) {
+    const requests = await this.serviceRequestRepository.find({
+      where: { userId },
+      relations: [
+        'occupation',
+        'proposals',
+        'proposals.profileColab',
+        'proposals.profileColab.user',
+      ],
+      order: { creationDate: 'DESC' },
+    });
+
+    // Ids de solicitudes que ya generaron una reapertura. Una solicitud
+    // cancelada solo puede reabrirse una vez.
+    const reopenedSourceIds = new Set(
+      requests
+        .map((request) => request.reopenedFromId)
+        .filter((id): id is string => Boolean(id)),
+    );
+
+    // Añade el número de propuestas/cotizaciones pendientes recibidas por solicitud
+    return requests.map(({ proposals, ...request }) => ({
+      ...request,
+      proposals: proposals?.map((proposal) => ({
+        ...proposal,
+        profileColab: proposal.profileColab
+          ? toColabPublicView(proposal.profileColab)
+          : undefined,
+      })),
+      proposalsCount:
+        proposals?.filter((p) => p.status === ProposalStatus.PENDING).length ?? 0,
+      hasBeenReopened: reopenedSourceIds.has(request.id),
+    }));
+  }
+
+  // Detalle de una solicitud con ocupación y propuestas. TODO(PR 2b): validar que userId sea el dueño o un colaborador participante.
+  async findOne(id: string, userId: string) {
+    const request = await this.serviceRequestRepository.findOne({
+      where: { id },
+      relations: ['occupation', 'proposals', 'proposals.profileColab'],
+    });
+
+    if (!request) throw new NotFoundException('Solicitud no encontrada');
+
+    return request;
+  }
+
+  // Cambia el estado de una solicitud (solo el dueño). TODO(PR 2b): validar las transiciones permitidas entre estados.
   async updateStatus(
     id: string,
     userId: string,
@@ -579,7 +506,7 @@ export class ServiceRequestService {
     const saved = await this.serviceRequestRepository.save(request);
 
     // Mensaje de sistema + cierre del canal de la solicitud (Flow A):
-    // la conversación se listada igual (sin filtro de estado en el chat),
+    // la conversación se lista igual (sin filtro de estado en el chat),
     // solo se bloquean nuevos envíos con un 403 'conversación cerrada'.
     const conversation = await this.conversationRepository.findOne({
       where: { serviceRequestId: saved.id, postId: IsNull() },
@@ -768,6 +695,81 @@ export class ServiceRequestService {
     }
 
     return saved;
+  }
+
+  /**
+   * Servicios cancelados del usuario autenticado que tuvieron colaborador
+   * ganador. Cubre:
+   * - Flujo C/directo: profileColabId se guarda al crear la solicitud.
+   * - Flujo A/B: el ganador está en la propuesta aceptada (el accept actual
+   *   no persiste profile_colab_id en service_requests).
+   * Se excluyen los cancelados en pending sin colaborador.
+   */
+  async findCancelledWithColab(userId: string, search?: string) {
+    const qb = this.serviceRequestRepository
+      .createQueryBuilder('sr')
+      .leftJoinAndSelect('sr.occupation', 'occupation')
+      .leftJoinAndSelect(
+        'sr.proposals',
+        'winnerProposal',
+        'winnerProposal.status = :acceptedStatus',
+        { acceptedStatus: ProposalStatus.ACCEPTED },
+      )
+      .where('sr.userId = :userId', { userId })
+      .andWhere('sr.status = :status', {
+        status: ServiceRequestStatus.CANCELLED,
+      })
+      .andWhere(
+        `(
+          sr.profile_colab_id IS NOT NULL
+          OR EXISTS (
+            SELECT 1
+            FROM proposals p
+            WHERE p.service_request_id = sr.id
+              AND p.status = :acceptedStatus
+          )
+        )`,
+        { acceptedStatus: ProposalStatus.ACCEPTED },
+      ).andWhere(`
+        NOT EXISTS (
+          SELECT 1
+          FROM reports r
+          WHERE r.service_request_id = sr.id
+        )
+      `);
+
+    const term = search?.trim();
+    if (term) {
+      qb.andWhere(
+        '(occupation.name ILIKE :search OR sr.description ILIKE :search)',
+        { search: `%${term}%` },
+      );
+    }
+
+    const requests = await qb.orderBy('sr.creationDate', 'DESC').getMany();
+
+    return requests.flatMap((request) => {
+      const winnerProfileColabId =
+        request.profileColabId ??
+        request.proposals?.find(
+          (proposal) => proposal.status === (ProposalStatus.ACCEPTED as string),
+        )?.profileColabId;
+
+      if (!winnerProfileColabId) return [];
+
+      return [
+        {
+          id: request.id,
+          description: request.description ?? '',
+          profileColabId: winnerProfileColabId,
+          occupation: {
+            id: request.occupation?.id ?? request.occupationId,
+            name: request.occupation?.name ?? '',
+            image: request.occupation?.image ?? null,
+          },
+        },
+      ];
+    });
   }
 
   // Vuelve a abrir un servicio cancelado creando uno nuevo en pending.

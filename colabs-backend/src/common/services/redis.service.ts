@@ -5,6 +5,7 @@ import Redis from 'ioredis';
 @Injectable()
 export class RedisService implements OnModuleInit, OnModuleDestroy {
   private client!: Redis;
+  private locationTtl = 7200; // 2 horas
 
   constructor(private configService: ConfigService) {}
 
@@ -13,6 +14,10 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       host: this.configService.get<string>('redis.host'),
       port: this.configService.get<number>('redis.port'),
     });
+    const configured = Number(this.configService.get('LOCATION_TTL_SECONDS'));
+    if (Number.isFinite(configured) && configured > 0) {
+      this.locationTtl = configured;
+    }
   }
 
   onModuleDestroy() {
@@ -25,28 +30,15 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     lat: number,
     lng: number,
     occupationIds: string[],
-    ttl: number = 60,
+    ttl: number = this.locationTtl,
   ) {
     const key = `colab:${userId}`;
     const value = JSON.stringify({
       lat,
       lng,
-      occupationIds,
-      status: 'available',
+      occupationIds
     });
     await this.client.setex(key, ttl, value);
-  }
-
-  // Actualiza el status del colaborador
-  async setCollaboratorStatus(userId: string, status: 'available' | 'busy') {
-    const key = `colab:${userId}`;
-    const existing = await this.client.get(key);
-    if (!existing) return;
-
-    const data = JSON.parse(existing);
-    data.status = status;
-    const ttl = await this.client.ttl(key);
-    await this.client.setex(key, ttl, JSON.stringify(data));
   }
 
   // Elimina la ubicación del colaborador
@@ -75,10 +67,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       if (!value) continue;
 
       const data = JSON.parse(value);
-      if (
-        data.status === 'available' &&
-        data.occupationIds.includes(occupationId)
-      ) {
+      if (data.occupationIds.includes(occupationId)) {
         const userId = key.replace('colab:', '');
         collaborators.push({ userId, lat: data.lat, lng: data.lng });
       }

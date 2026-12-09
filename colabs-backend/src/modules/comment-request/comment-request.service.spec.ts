@@ -33,6 +33,22 @@ describe('CommentRequestService.findByProfileColab', () => {
   const winnerSql = (query: QueryBuilderMock) =>
     query.andWhere.mock.calls.map(([sql]) => sql).join(' ');
 
+  const buildReview = (
+    id: string,
+    rating: number,
+    serviceRequest: Record<string, unknown> = {},
+  ) => ({
+    id,
+    rating,
+    comment: 'Buen trabajo',
+    creationDate: new Date('2026-01-01'),
+    user: { id: 'user-1', name: 'Ana', lastName: 'Pérez', imageProfile: null },
+    serviceRequest: {
+      occupation: { id: 'occ-1', name: 'Electricista' },
+      ...serviceRequest,
+    },
+  });
+
   it('excluye reseñas de otro colaborador que solo comparte ocupación', async () => {
     const { service, query } = buildService();
 
@@ -63,21 +79,22 @@ describe('CommentRequestService.findByProfileColab', () => {
     });
   });
 
-  it('incluye reseñas de servicios completados sin completion_date', async () => {
-    const comments = [
-      { id: 'c1', rating: 5, serviceRequest: { completionDate: null } },
-    ];
+   it('incluye reseñas de servicios completados sin completion_date', async () => {
+    const comments = [buildReview('c1', 5, { completionDate: null })];
     const { service, query } = buildService(comments);
 
     const result = await service.findByProfileColab(profileColabId);
 
     expect(winnerSql(query)).not.toContain('completion_date');
     expect(result).toMatchObject({ averageRating: 5, totalReviews: 1 });
-    expect(result.comments).toBe(comments);
+    expect(result.comments).toHaveLength(1);
+    expect(result.comments[0].serviceRequest).toEqual({
+      occupation: { id: 'occ-1', name: 'Electricista' },
+    });
   });
 
   it('incluye Flujo B por conversación cuando no hay proposal aceptada', async () => {
-    const comments = [{ id: 'c1', rating: 4 }];
+    const comments = [buildReview('c1', 4)];
     const { service, query } = buildService(comments);
 
     const result = await service.findByProfileColab(profileColabId);
@@ -106,7 +123,7 @@ describe('CommentRequestService.findByProfileColab', () => {
   });
 
   it('no duplica reseñas con joins a propuestas o conversaciones', async () => {
-    const { service, query } = buildService([{ id: 'c1', rating: 4 }]);
+    const { service, query } = buildService([buildReview('c1', 4)]);
 
     const result = await service.findByProfileColab(profileColabId);
 
@@ -118,19 +135,19 @@ describe('CommentRequestService.findByProfileColab', () => {
     expect(result.totalReviews).toBe(1);
   });
 
-  it('calcula promedio con un decimal y totalReviews', async () => {
+    it('calcula promedio con un decimal y totalReviews', async () => {
     const comments = [
-      { id: 'c1', rating: 5 },
-      { id: 'c2', rating: 5 },
-      { id: 'c3', rating: 4 },
+      buildReview('c1', 5),
+      buildReview('c2', 5),
+      buildReview('c3', 4),
     ];
     const { service } = buildService(comments);
 
-    await expect(service.findByProfileColab(profileColabId)).resolves.toEqual({
-      averageRating: 4.7,
-      totalReviews: 3,
-      comments,
-    });
+    const result = await service.findByProfileColab(profileColabId);
+
+    expect(result.averageRating).toBe(4.7);
+    expect(result.totalReviews).toBe(3);
+    expect(result.comments.map((c) => c.id)).toEqual(['c1', 'c2', 'c3']);
   });
 
   it('devuelve promedio 0 y totalReviews 0 sin reseñas', async () => {

@@ -174,17 +174,23 @@ return {
   }
 
   async updateLocation(userId: string, lat: number, lng: number) {
+    // Verificar que el usuario tenga un perfil de colaborador
     const profile = await this.profileColabRepository.findOne({
-      where: { userId },
+      where: { userId, status: 'active' },
       relations: ['occupations'],
     });
 
     if (!profile) {
       throw new NotFoundException('No tienes perfil de colaborador');
     }
-
+    // Verificar que tenga al menos una ocupación
+    if (profile.occupations.length === 0) {
+      throw new BadRequestException(
+        'Registra al menos una ocupación para poder activar tu ubicación',
+      );
+    }
+    // buscar las ocupaciones activas del colaborador y actualizar la ubicación en Redis
     const occupationIds = profile.occupations.map((o) => o.id);
-
     await this.redisService.setCollaboratorLocation(
       userId,
       lat,

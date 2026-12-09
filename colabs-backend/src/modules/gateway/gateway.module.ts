@@ -1,11 +1,16 @@
 import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { CollabsGateway } from './colabs.gateway';
-import { RedisService } from '../../common/services/redis.service';
-import { RedisModule } from 'src/common/redis.module';
+import { AuthModule } from '../auth/auth.module';
+import { Conversation } from '../conversation/entities/conversation.entity';
+import { User } from '../users/entities/user.entity';
 
 @Module({
-  imports: [RedisModule],
-  providers: [CollabsGateway, RedisService],
+  imports: [
+    AuthModule,
+    TypeOrmModule.forFeature([Conversation, User]),
+  ],
+  providers: [CollabsGateway],
   exports: [CollabsGateway],
 })
 export class GatewayModule {}

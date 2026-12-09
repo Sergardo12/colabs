@@ -68,6 +68,8 @@ services:
       B2_PUBLIC_BUCKET: ${B2_PUBLIC_BUCKET}
       B2_PRIVATE_BUCKET: ${B2_PRIVATE_BUCKET}
       B2_PUBLIC_BASE_URL: ${B2_PUBLIC_BASE_URL}
+      # Location TTL
+      LOCATION_TTL_SECONDS: ${LOCATION_TTL_SECONDS:-7200}
     expose:
       - "${BACKEND_PORT}"
     networks:

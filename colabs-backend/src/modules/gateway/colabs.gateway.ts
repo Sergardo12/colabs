@@ -4,79 +4,139 @@ import {
   SubscribeMessage,
   MessageBody,
   ConnectedSocket,
+  OnGatewayInit,
   OnGatewayConnection,
   OnGatewayDisconnect,
+  WsException,
 } from '@nestjs/websockets';
+import { UsePipes, ValidationPipe } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import { Server, Socket } from 'socket.io';
-import { UseGuards } from '@nestjs/common';
-import { RedisService } from '../../common/services/redis.service';
+import { Conversation } from '../conversation/entities/conversation.entity';
+import { User } from '../users/entities/user.entity';
+import { JoinConversationDto } from './dto/gateway-events.dto';
+
+// setTimeout no admite más de ~24.8 días
+const MAX_TIMER_MS = 2_147_483_647;
 
 @WebSocketGateway({
-  cors: { origin: '*' }, // permite conexiones desde cualquier origen (ajustar en producción)
-  namespace: '/colabs', // namespace para separar de otros posibles WebSockets en la app
+  // App móvil nativa: no usa CORS. Si algún día hay Flutter Web, se abre solo ese origen.
+  cors: { origin: false },
+  namespace: '/colabs',
 })
-// el servidor WebSocket de NestJS se encargará de manejar las conexiones de los colaboradores
+// whitelist: descarta campos extra que mande una versión vieja de Flutter
+@UsePipes(
+  new ValidationPipe({
+    whitelist: true,
+    exceptionFactory: (errors) => new WsException(errors),
+  }),
+)
 export class CollabsGateway
-  implements OnGatewayConnection, OnGatewayDisconnect
+  implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
 {
   @WebSocketServer()
   server!: Server;
 
-  // Mapa de userId → socketId para saber a quién emitir
-  // directorio de quién está conectado
-  private connectedUsers = new Map<string, string>();
+  constructor(
+    private readonly jwtService: JwtService,
+    @InjectRepository(Conversation)
+    private readonly conversationRepository: Repository<Conversation>,
+    @InjectRepository(User)
+    private readonly userRepository: Repository<User>,
+  ) {}
 
-  constructor(private redisService: RedisService) {}
+  private userRoom(userId: string) {
+    return `user_${userId}`;
+  }
+
+  private extractToken(client: Socket): string | null {
+    const fromAuth = client.handshake.auth?.token;
+    if (typeof fromAuth === 'string' && fromAuth) return fromAuth;
+
+    const header = client.handshake.headers.authorization;
+    if (typeof header === 'string' && header.startsWith('Bearer ')) {
+      return header.slice(7);
+    }
+    return null;
+  }
+
+  // Middleware: se ejecuta ANTES de que el socket quede conectado.
+  // Si falla, el cliente recibe connect_error y nunca llega a emitir eventos.
+  afterInit(server: Server) {
+    server.use(async (socket, next) => {
+      try {
+        const token = this.extractToken(socket);
+        if (!token) return next(new Error('unauthorized'));
+
+        const payload = await this.jwtService.verifyAsync<{
+          sub: string;
+          exp: number;
+        }>(token);
+
+        const user = await this.userRepository.findOne({
+          where: { id: payload.sub },
+          select: { id: true, status: true },
+        });
+        if (!user || user.status !== 'active') {
+          return next(new Error('unauthorized'));
+        }
+
+        socket.data.userId = user.id;
+        socket.data.exp = payload.exp;
+        next();
+      } catch {
+        // mensaje genérico: no revelar si falló la firma, la expiración o el usuario
+        next(new Error('unauthorized'));
+      }
+    });
+  }
 
   handleConnection(client: Socket) {
-    console.log(`Cliente conectado: ${client.id}`);
+    const userId = client.data.userId as string;
+    client.join(this.userRoom(userId));
+
+    // Un socket abierto no debe sobrevivir al JWT que lo autenticó
+    const ms = (client.data.exp as number) * 1000 - Date.now();
+    client.data.expiryTimer = setTimeout(
+      () => client.disconnect(true),
+      Math.min(Math.max(ms, 0), MAX_TIMER_MS),
+    );
   }
 
   handleDisconnect(client: Socket) {
-    // Eliminar de connectedUsers cuando se desconecta
-    for (const [userId, socketId] of this.connectedUsers.entries()) {
-      if (socketId === client.id) {
-        this.connectedUsers.delete(userId);
-        this.redisService.removeCollaboratorLocation(userId);
-        console.log(`Colaborador ${userId} desconectado — eliminado de Redis`);
-        break;
-      }
-    }
+    // La disponibilidad del colaborador NO depende del socket: vive en Redis con TTL.
+    clearTimeout(client.data.expiryTimer);
   }
 
-  // Flutter llama esto para registrarse con su userId
-  // "hola soy el usuario X, guárdame" y así el backend sabe a quién emitir cuando hay una nueva solicitud de servicio
-  @SubscribeMessage('register')
-  handleRegister(
-    @MessageBody() data: { userId: string },
-    @ConnectedSocket() client: Socket,
-  ) {
-    this.connectedUsers.set(data.userId, client.id);
-    console.log(`Usuario ${data.userId} registrado con socket ${client.id}`);
-  }
-
-  // Usuario se une a una sala de conversación
   @SubscribeMessage('join_conversation')
-  handleJoinConversation(
-    @MessageBody() data: { conversationId: string },
+  async handleJoinConversation(
+    @MessageBody() data: JoinConversationDto,
     @ConnectedSocket() client: Socket,
   ) {
-    client.join(`conversation_${data.conversationId}`);
-    console.log(
-      `Cliente ${client.id} se unió a conversation_${data.conversationId}`,
-    );
+    const userId = client.data.userId as string;
+
+    const isParticipant = await this.conversationRepository.count({
+      where: [
+        { id: data.conversationId, userId },
+        { id: data.conversationId, profileColab: { userId } },
+      ],
+    });
+
+    if (!isParticipant) {
+      throw new WsException('No tienes acceso a esta conversación');
+    }
+
+    await client.join(`conversation_${data.conversationId}`);
   }
 
-  // Usuario abandona una sala de conversación
   @SubscribeMessage('leave_conversation')
-  handleLeaveConversation(
-    @MessageBody() data: { conversationId: string },
+  async handleLeaveConversation(
+    @MessageBody() data: JoinConversationDto,
     @ConnectedSocket() client: Socket,
   ) {
-    client.leave(`conversation_${data.conversationId}`);
-    console.log(
-      `Cliente ${client.id} abandonó conversation_${data.conversationId}`,
-    );
+    await client.leave(`conversation_${data.conversationId}`);
   }
 
   // Emitir nuevo mensaje a todos en la sala — llamado desde ConversationService
@@ -84,42 +144,21 @@ export class CollabsGateway
     this.server
       .to(`conversation_${conversationId}`)
       .emit('new_message', message);
-    console.log(`Mensaje emitido a conversation_${conversationId}`);
   }
 
-  // Colaborador actualiza su ubicación
-  // hola soy el usuario X, esta es mi ubicación y mis ocupaciones, guárdame en Redis con TTL para que sepa que estoy disponible
-  @SubscribeMessage('update_location')
-  async handleUpdateLocation(
-    @MessageBody()
-    data: { userId: string; lat: number; lng: number; occupationIds: string[] },
-    @ConnectedSocket() client: Socket,
-  ) {
-    await this.redisService.setCollaboratorLocation(
-      data.userId,
-      data.lat,
-      data.lng,
-      data.occupationIds,
-    );
-  }
-
-  // Emitir nueva solicitud a colaboradores cercanos
-  // el backend llama esto cuando se crea una nueva solicitud de servicio, y le dice a Redis "oye Redis, dame los colaboradores cercanos a esta ubicación que tengan esta ocupación", y luego emite la solicitud a esos colaboradores
+  // Se reemplazará por push cuando exista el módulo de notificaciones
   emitNewServiceRequest(collaboratorIds: string[], serviceRequest: any) {
     for (const userId of collaboratorIds) {
-      const socketId = this.connectedUsers.get(userId);
-      if (socketId) {
-        this.server.to(socketId).emit('new_service_request', serviceRequest);
-      }
+      this.server
+        .to(this.userRoom(userId))
+        .emit('new_service_request', serviceRequest);
     }
   }
 
-  // Emitir una notificación (ej: propuesta recibida) a un usuario específico
-  // el cliente recibe 'proposal_received' y actualiza su bandeja/contador sin recargar toda la pantalla
+  // Notificación a un usuario específico (ej: propuesta recibida)
   emitNewNotification(userId: string, notification: any) {
-    const socketId = this.connectedUsers.get(userId);
-    if (socketId) {
-      this.server.to(socketId).emit('proposal_received', notification);
-    }
+    this.server
+      .to(this.userRoom(userId))
+      .emit('proposal_received', notification);
   }
 }

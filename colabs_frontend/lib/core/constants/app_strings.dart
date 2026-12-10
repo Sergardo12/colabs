@@ -72,6 +72,16 @@ class AppStrings {
   static const String goalSummarySeparator = '·';
   static const String goalProgressLabel    = 'Llevas';
 
+  // Historial de servicios
+  static const String serviceHistoryTitle           = 'Historial de servicios';
+  static const String serviceHistoryEmpty           = 'Aún no tienes servicios en tu historial';
+  static const String serviceHistoryLoadError       = 'No se pudieron cargar los servicios';
+  static const String serviceHistoryCurrency        = 'S/';
+  static const String serviceHistoryYouCancelled    = 'Tu cancelaste';
+  static const String serviceHistoryColabCancelled  = 'Colaborador canceló';
+  static const String serviceHistoryDemandCancelled = 'Demandante canceló';
+  static const String serviceHistoryCancelled       = 'Servicio cancelado';
+
   // Navegación
   static const String navHome               = 'Inicio';
   static const String navColabs             = 'Colaboradores';

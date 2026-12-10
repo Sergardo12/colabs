@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
+import '../../../../core/constants/app_strings.dart';
 import '../../../../core/routes/app_router.dart';
 import '../../../../core/bloc/theme/theme_bloc.dart';
 import '../../../../core/bloc/theme/theme_event.dart';
@@ -258,6 +259,25 @@ class _AppDrawerState extends State<AppDrawer> {
                       onTap: () {
                         Navigator.pop(context);
                         Navigator.pushNamed(context, AppRouter.profile);
+                      },
+                    ),
+
+                    // Historial de servicios
+                    ListTile(
+                      leading: Icon(
+                        Icons.history,
+                        color: Theme.of(context).iconTheme.color,
+                      ),
+                      title: Text(
+                        AppStrings.serviceHistoryTitle,
+                        style: TextStyle(
+                          color: context.colors.textPrimary,
+                          fontSize: AppSizes.fontL,
+                        ),
+                      ),
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.pushNamed(context, AppRouter.serviceHistory);
                       },
                     ),
 

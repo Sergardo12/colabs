@@ -9,11 +9,17 @@ import {
   UseGuards,
   ParseUUIDPipe,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiOkResponse,
+} from '@nestjs/swagger';
 import { ServiceRequestService } from './service-request.service';
 import { CreateServiceRequestDto } from './dto/create-service-request.dto';
 import { UpdateServiceRequestStatusDto } from './dto/update-service-request-status.dto';
 import { GetCancelledWithColabQueryDto } from './dto/get-cancelled-with-colab-query.dto';
+import { ServiceRequestHistoryItemDto } from './dto/service-request-history-response.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
 import type { JwtPayload } from 'src/common/interfaces/jwt-payload.interface';
@@ -59,6 +65,16 @@ export class ServiceRequestController {
       user.id,
       query.search,
     );
+  }
+
+  @Get('history')
+  @ApiOperation({
+    summary:
+      'Historial de servicios completados y cancelados (demandante y colaborador)',
+  })
+  @ApiOkResponse({ type: [ServiceRequestHistoryItemDto] })
+  findHistory(@CurrentUser() user: JwtPayload) {
+    return this.serviceRequestService.findHistory(user.id);
   }
 
   @Get(':id')

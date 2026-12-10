@@ -1,6 +1,5 @@
 import {
   Entity,
-  PrimaryGeneratedColumn,
   Column,
   CreateDateColumn,
   ManyToOne,
@@ -15,6 +14,7 @@ import { ProfileColab } from '../../profile-colab/entities/profile-colab.entity'
 import { Proposal } from 'src/modules/proposal/entities/proposal.entity';
 import { CommentRequest } from './comment-request.entity';
 import { BaseEntity } from 'src/common/entities/base.entity';
+import { CancelledBy } from 'src/common/enums/cancelled-by.enum';
 
 @Entity('service_requests')
 export class ServiceRequest extends BaseEntity {
@@ -53,6 +53,12 @@ export class ServiceRequest extends BaseEntity {
 
   @Column({ name: 'completion_date', type: 'timestamptz', nullable: true })
   completionDate?: Date;
+
+  @Column({ name: 'cancelled_by', type: 'varchar', nullable: true })
+  cancelledBy?: CancelledBy | null;
+
+  @Column({ name: 'cancelled_at', type: 'timestamptz', nullable: true })
+  cancelledAt?: Date | null;
 
   @ManyToOne(() => User)
   @JoinColumn({ name: 'user_id' })

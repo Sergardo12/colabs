@@ -20,8 +20,26 @@ import { CreateServiceRequestDto } from './dto/create-service-request.dto';
 import { UpdateServiceRequestStatusDto } from './dto/update-service-request-status.dto';
 import { ServiceRequestStatus } from 'src/common/enums/service-request-status.enum';
 import { ProposalStatus } from 'src/common/enums/proposal-status.enum';
+import { CancelledBy } from 'src/common/enums/cancelled-by.enum';
 import { NotificationService } from '../notification/notification.service';
 import { toColabPublicView, toUserPublicView } from '../profile-colab/mappers/colab-public.mapper';
+import { ServiceRequestHistoryItemDto } from './dto/service-request-history-response.dto';
+
+interface HistoryRow {
+  id: string;
+  status: string;
+  user_id: string;
+  direction: string | null;
+  description: string | null;
+  creation_date: Date | string;
+  completion_date: Date | string | null;
+  cancelled_at: Date | string | null;
+  cancelled_by: string | null;
+  occupation_id: string;
+  occupation_name: string;
+  occupation_image: string | null;
+  accepted_amount: string | number | null;
+}
 
 @Injectable()
 export class ServiceRequestService {
@@ -353,6 +371,123 @@ export class ServiceRequestService {
     }));
   }
 
+  /**
+   * Historial de servicios completados y cancelados del usuario autenticado.
+   * Una sola lista mezclada (sin paginación) con joins/query builder para
+   * evitar N+1.
+   *
+   * - Demandante: solicitudes propias (incluye canceladas sin ganador).
+   * - Colaborador: solicitudes donde su profile_colab fue el ganador, por
+   *   profile_colab_id o por la propuesta aceptada (accept() no persiste
+   *   profile_colab_id). Los cancelados sin ganador no aparecen aquí.
+   * - Si cumple ambas, prevalece 'demandante'.
+   * - Se excluye el Flujo B: conversación vinculada con post_id no nulo.
+   */
+  async findHistory(userId: string): Promise<ServiceRequestHistoryItemDto[]> {
+    const profile = await this.profileColabRepository.findOne({
+      where: { userId },
+    });
+
+    const qb = this.serviceRequestRepository
+      .createQueryBuilder('sr')
+      .innerJoin('sr.occupation', 'occupation')
+      .select('sr.id', 'id')
+      .addSelect('sr.status', 'status')
+      .addSelect('sr.userId', 'user_id')
+      .addSelect('sr.direction', 'direction')
+      .addSelect('sr.description', 'description')
+      .addSelect('sr.creationDate', 'creation_date')
+      .addSelect('sr.completionDate', 'completion_date')
+      .addSelect('sr.cancelledAt', 'cancelled_at')
+      .addSelect('sr.cancelledBy', 'cancelled_by')
+      .addSelect('occupation.id', 'occupation_id')
+      .addSelect('occupation.name', 'occupation_name')
+      .addSelect('occupation.image', 'occupation_image')
+      .addSelect(
+        `(SELECT p.amount
+          FROM proposals p
+          WHERE p.service_request_id = sr.id
+            AND p.status = :acceptedStatus
+          ORDER BY p.created_at DESC
+          LIMIT 1)`,
+        'accepted_amount',
+      )
+      .where('sr.status IN (:...historyStatuses)', {
+        historyStatuses: [
+          ServiceRequestStatus.COMPLETED,
+          ServiceRequestStatus.CANCELLED,
+        ],
+      })
+      .andWhere(
+        `NOT EXISTS (
+          SELECT 1
+          FROM conversations flowBConversation
+          WHERE flowBConversation.service_request_id = sr.id
+            AND flowBConversation.post_id IS NOT NULL
+        )`,
+      )
+      .setParameter('acceptedStatus', ProposalStatus.ACCEPTED);
+
+    if (profile) {
+      qb.andWhere(
+        `(
+          sr.user_id = :userId
+          OR sr.profile_colab_id = :profileColabId
+          OR EXISTS (
+            SELECT 1
+            FROM proposals winnerProposal
+            WHERE winnerProposal.service_request_id = sr.id
+              AND winnerProposal.status = :acceptedStatus
+              AND winnerProposal.profile_colab_id = :profileColabId
+          )
+        )`,
+        { userId, profileColabId: profile.id },
+      );
+    } else {
+      qb.andWhere('sr.user_id = :userId', { userId });
+    }
+
+    const rows = await qb.getRawMany<HistoryRow>();
+
+    const items = rows.map((row) => {
+      const isCompleted =
+        row.status === (ServiceRequestStatus.COMPLETED as string);
+      const dateSource = isCompleted ? row.completion_date : row.cancelled_at;
+      const historyDate = new Date(dateSource ?? row.creation_date);
+
+      return {
+        sortTime: historyDate.getTime(),
+        item: {
+          id: row.id,
+          status: row.status as
+            | ServiceRequestStatus.COMPLETED
+            | ServiceRequestStatus.CANCELLED,
+          viewerRole: row.user_id === userId ? 'demandante' : 'colaborador',
+          cancelledBy: isCompleted
+            ? null
+            : ((row.cancelled_by as CancelledBy | null) ?? null),
+          occupation: {
+            id: row.occupation_id,
+            name: row.occupation_name,
+            image: row.occupation_image ?? '',
+          },
+          direction: row.direction ?? '',
+          description: row.description ?? '',
+          finalPrice: isCompleted ? Number(row.accepted_amount ?? 0) : 0,
+          historyDate: historyDate.toISOString(),
+        } satisfies ServiceRequestHistoryItemDto,
+      };
+    });
+
+    items.sort((a, b) =>
+      a.sortTime !== b.sortTime
+        ? b.sortTime - a.sortTime
+        : a.item.id.localeCompare(b.item.id),
+    );
+
+    return items.map(({ item }) => item);
+  }
+
   // Detalle de una solicitud con ocupación y propuestas. TODO(PR 2b): validar que userId sea el dueño o un colaborador participante.
   async findOne(id: string, userId: string) {
     const request = await this.serviceRequestRepository.findOne({
@@ -392,6 +527,12 @@ export class ServiceRequestService {
 
     if (dto.status === ServiceRequestStatus.ACCEPTED) {
       request.acceptanceDate = new Date();
+    }
+
+    if (dto.status === ServiceRequestStatus.CANCELLED) {
+      // Solo el dueño llega aquí (guard de arriba).
+      request.cancelledBy = CancelledBy.DEMANDANTE;
+      request.cancelledAt = new Date();
     }
 
     return this.serviceRequestRepository.save(request);
@@ -619,6 +760,10 @@ export class ServiceRequestService {
     }
 
     request.status = ServiceRequestStatus.CANCELLED;
+    request.cancelledBy = isOwner
+      ? CancelledBy.DEMANDANTE
+      : CancelledBy.COLABORADOR;
+    request.cancelledAt = new Date();
     const saved = await this.serviceRequestRepository.save(request);
 
     await this.proposalRepository.update(

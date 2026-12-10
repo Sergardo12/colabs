@@ -31,6 +31,9 @@ import 'features/profile/bloc/edit_colab_profile_bloc.dart';
 import 'features/statistics/data/statistics_api_repository.dart';
 import 'features/statistics/data/statistics_api_service.dart';
 import 'features/statistics/data/statistics_repository.dart';
+import 'features/service_history/data/service_history_api_repository.dart';
+import 'features/service_history/data/service_history_api_service.dart';
+import 'features/service_history/data/service_history_repository.dart';
 import 'features/chat/bloc/chat_bloc.dart';
 import 'features/chat/data/chat_repository.dart';
 import 'features/chat/data/chat_service.dart';
@@ -164,6 +167,12 @@ Future<void> main() async {
   final statisticsService = StatisticsApiService(dio);
   final statisticsRepository = StatisticsApiRepository(statisticsService);
 
+  // Service history
+  final serviceHistoryService = ServiceHistoryApiService(dio);
+  final serviceHistoryRepository = ServiceHistoryApiRepository(
+    serviceHistoryService,
+  );
+
   runApp(
     MultiRepositoryProvider(
       providers: [
@@ -175,6 +184,9 @@ Future<void> main() async {
         RepositoryProvider<ChatRepository>(create: (_) => chatRepository),
         RepositoryProvider<StatisticsRepository>(
           create: (_) => statisticsRepository,
+        ),
+        RepositoryProvider<ServiceHistoryRepository>(
+          create: (_) => serviceHistoryRepository,
         ),
       ],
       child: MultiBlocProvider(

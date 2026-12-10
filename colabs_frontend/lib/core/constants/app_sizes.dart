@@ -60,6 +60,10 @@ class AppSizes {
   static const double pieRadius = 52.0;
   static const double goalImageSize = 90.0;
 
+  // Historial de servicios
+  static const double serviceHistoryImageSize = 64.0;
+  static const double serviceHistoryStateIconSize = 48.0;
+
   static double chartLeftInsetForMax(int yAxisMax) {
     final extraDigits = (yAxisMax.toString().length - 3).clamp(0, 3);
     return chartLeftInset + extraDigits * chartDigitWidth;

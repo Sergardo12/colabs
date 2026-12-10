@@ -5,8 +5,11 @@ import {
   IsOptional,
   Min,
   Max,
+  IsNotEmpty,
+  MaxLength
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 
 export class CreateServiceRequestDto {
   @ApiProperty({ example: -12.046 })
@@ -22,7 +25,12 @@ export class CreateServiceRequestDto {
   lng!: number;
 
   @ApiProperty({ example: 'Av. Larco 420, Miraflores' })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   @IsString()
+  @IsNotEmpty()
+  @MaxLength(255)
   direction!: string;
 
   @ApiProperty({ example: 'uuid-de-occupation' })
@@ -33,8 +41,12 @@ export class CreateServiceRequestDto {
     example: 'Necesito instalar 3 tomacorrientes',
     required: false,
   })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   @IsString()
   @IsOptional()
+  @MaxLength(1000)
   description?: string;
 
   @ApiProperty({ example: 'uuid-del-colaborador', required: false })

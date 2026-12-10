@@ -32,10 +32,10 @@ export class ServiceRequest extends BaseEntity {
   })
   location?: string;
 
-  @Column({ nullable: true })
+  @Column({ type: 'varchar', length: 255, nullable: true })
   direction?: string;
 
-  @Column({ nullable: true })
+  @Column({ nullable: true, type: 'text' })
   description?: string;
 
   @Column({ name: 'profile_colab_id', nullable: true })

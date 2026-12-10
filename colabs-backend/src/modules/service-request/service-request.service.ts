@@ -89,9 +89,9 @@ export class ServiceRequestService {
       .createQueryBuilder()
       .update(ServiceRequest)
       .set({
-        location: () =>
-          `ST_SetSRID(ST_MakePoint(${dto.lng}, ${dto.lat}), 4326)`,
+        location: () => 'ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)',
       })
+      .setParameters({ lng: dto.lng, lat: dto.lat })
       .where('id = :id', { id: saved.id })
       .execute();
 

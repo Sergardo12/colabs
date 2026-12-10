@@ -33,6 +33,8 @@ describe('ServiceRequestService.findCancelledWithColab', () => {
   let reportedIds: Set<string>;
   let serviceRequestRepository: ServiceRequestRepoMock;
   let service: ServiceRequestService;
+  let saved: ServiceRequest;
+  let updateQb: any;
 
   beforeEach(() => {
     andWhereCalls = [];
@@ -193,9 +195,10 @@ describe('ServiceRequestService.create — Flujo A recipients', () => {
       description: 'Fuga de agua',
     } as ServiceRequest;
 
-    const updateQb: any = {
+    updateQb = {
       update: jest.fn().mockReturnThis(),
       set: jest.fn().mockReturnThis(),
+      setParameters: jest.fn().mockReturnThis(),
       where: jest.fn().mockReturnThis(),
       execute: jest.fn().mockResolvedValue(undefined),
     };
@@ -355,6 +358,19 @@ describe('ServiceRequestService.create — Flujo A recipients', () => {
     expect(notificationService.notify).toHaveBeenCalledTimes(2);
     expect(notifiedUserIds()).toEqual([nearId, near2Id]);
     expect(emittedUserIds()).toEqual([nearId, near2Id]);
+  });
+
+    it('guarda la ubicación con parámetros, sin interpolar coordenadas en el SQL', async () => {
+    redisService.findNearbyCollaborators.mockResolvedValue([]);
+
+    await createRequest();
+
+    expect(updateQb.setParameters).toHaveBeenCalledWith({
+      lng: requestLng,
+      lat: requestLat,
+    });
+    const setArg = updateQb.set.mock.calls[0][0] as { location: () => string };
+    expect(setArg.location()).toBe('ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)');
   });
 });
 

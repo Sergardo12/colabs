@@ -8,7 +8,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, IsNull } from 'typeorm';
 import { Proposal } from './entities/proposal.entity';
 import { ServiceRequest } from '../service-request/entities/service-request.entity';
-import { CommentRequest } from '../service-request/entities/comment-request.entity';
 import { ProfileColab } from '../profile-colab/entities/profile-colab.entity';
 import { User } from '../users/entities/user.entity';
 import { Conversation } from '../conversation/entities/conversation.entity';
@@ -53,7 +52,7 @@ export class ProposalService {
     // Verificar que el usuario es colaborador
     const profile = await this.profileColabRepository.findOne({
       where: { userId },
-      relations: ['user'],
+      relations: ['user', 'occupations'],
     });
 
     if (!profile) {
@@ -70,6 +69,29 @@ export class ProposalService {
 
     if (!serviceRequest) {
       throw new NotFoundException('Solicitud no encontrada');
+    }
+
+     // No se puede cotizar la propia solicitud
+    if (serviceRequest.userId === userId) {
+      throw new ForbiddenException('No puedes cotizar tu propia solicitud');
+    }
+
+    // Solicitud directa (Flujo C): solo la cotiza el colaborador elegido.
+    // Se responde 404 para no confirmar que la solicitud existe.
+    if (
+      serviceRequest.profileColabId &&
+      serviceRequest.profileColabId !== profile.id
+    ) {
+      throw new NotFoundException('Solicitud no encontrada');
+    }
+
+    // El colaborador debe ofrecer la ocupación de la solicitud
+    if (
+      !profile.occupations.some((o) => o.id === serviceRequest.occupationId)
+    ) {
+      throw new ForbiddenException(
+        'Esta solicitud no corresponde a tus ocupaciones',
+      );
     }
 
     if (serviceRequest.status !== ServiceRequestStatus.PENDING) {
@@ -162,6 +184,21 @@ export class ProposalService {
 
     if (serviceRequest.status === ServiceRequestStatus.PENDING) {
       return this.create(userId, { serviceRequestId, amount });
+    }
+
+    // Con la solicitud ya aceptada, solo el colaborador elegido envía la cotización final
+    const hasAcceptedProposal = await this.proposalRepository.count({
+      where: {
+        profileColabId: profile.id,
+        serviceRequestId,
+        status: ProposalStatus.ACCEPTED,
+      },
+    });
+
+    if (!hasAcceptedProposal) {
+      throw new ForbiddenException(
+        'Solo el colaborador elegido puede enviar una cotización final',
+      );
     }
 
     const existing = await this.proposalRepository.findOne({

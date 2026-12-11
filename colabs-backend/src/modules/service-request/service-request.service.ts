@@ -3,6 +3,7 @@ import {
   NotFoundException,
   ForbiddenException,
   ConflictException,
+  BadRequestException
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, QueryFailedError, Repository } from 'typeorm';
@@ -24,6 +25,7 @@ import { CancelledBy } from 'src/common/enums/cancelled-by.enum';
 import { NotificationService } from '../notification/notification.service';
 import { toColabPublicView, toUserPublicView } from '../profile-colab/mappers/colab-public.mapper';
 import { ServiceRequestHistoryItemDto } from './dto/service-request-history-response.dto';
+import { offsetLocation } from 'src/common/utils/approximate-location.util';
 
 interface HistoryRow {
   id: string;
@@ -40,6 +42,25 @@ interface HistoryRow {
   occupation_image: string | null;
   accepted_amount: string | number | null;
 }
+
+// Ganador del servicio: propuesta aceptada (Flujos A y C) o conversación de post aceptada (Flujo B).
+const WINNER_CONDITION = `(
+  EXISTS (
+    SELECT 1
+    FROM proposals wp
+    WHERE wp.service_request_id = sr.id
+      AND wp.profile_colab_id = :winnerColabId
+      AND wp.status = :winnerAccepted
+  )
+  OR EXISTS (
+    SELECT 1
+    FROM conversations wc
+    WHERE wc.service_request_id = sr.id
+      AND wc.post_id IS NOT NULL
+      AND wc.profile_colab_id = :winnerColabId
+      AND wc.status = 'accepted'
+  )
+)`;
 
 @Injectable()
 export class ServiceRequestService {
@@ -72,62 +93,98 @@ export class ServiceRequestService {
 
   // Crea la solicitud en pending y la distribuye: Flujo C (directa) si viene profileColabId, o Flujo A (colaboradores cercanos a 5 km) si no.
   async create(userId: string, dto: CreateServiceRequestDto) {
-    // Crear la solicitud con PostGIS
-    const serviceRequest = this.serviceRequestRepository.create({
-      userId,
-      occupationId: dto.occupationId,
-      direction: dto.direction,
-      description: dto.description,
-      profileColabId: dto.profileColabId,
-      status: ServiceRequestStatus.PENDING,
-    });
+    // Flujo C: el colaborador destino se valida ANTES de guardar nada
+    let targetColab: ProfileColab | null = null;
+    if (dto.profileColabId) {
+      targetColab = await this.profileColabRepository.findOne({
+        where: { id: dto.profileColabId },
+        relations: ['user', 'occupations'],
+      });
 
-    const saved = await this.serviceRequestRepository.save(serviceRequest);
+      if (
+        !targetColab ||
+        targetColab.status !== 'active' ||
+        targetColab.user.status !== 'active'
+      ) {
+        throw new NotFoundException('Colaborador no encontrado');
+      }
 
-    // Actualiza la ubicación con PostGIS por separado
-    await this.serviceRequestRepository
-      .createQueryBuilder()
-      .update(ServiceRequest)
-      .set({
-        location: () => 'ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)',
-      })
-      .setParameters({ lng: dto.lng, lat: dto.lat })
-      .where('id = :id', { id: saved.id })
-      .execute();
+      if (targetColab.userId === userId) {
+        throw new BadRequestException(
+          'No puedes enviarte una solicitud a ti mismo',
+        );
+      }
+
+      if (!targetColab.occupations.some((o) => o.id === dto.occupationId)) {
+        throw new BadRequestException('El colaborador no ofrece esta ocupación');
+      }
+    }
+
+    // Ubicación aproximada: es la que ven los colaboradores antes de ser elegidos
+    const approx = offsetLocation(dto.lat, dto.lng);
+
+    // La fila y su ubicación se guardan en una sola transacción
+    const saved = await this.serviceRequestRepository.manager.transaction(
+      async (manager) => {
+        const repo = manager.getRepository(ServiceRequest);
+
+        const entity = await repo.save(
+          repo.create({
+            userId,
+            occupationId: dto.occupationId,
+            direction: dto.direction,
+            description: dto.description,
+            profileColabId: dto.profileColabId,
+            status: ServiceRequestStatus.PENDING,
+          }),
+        );
+
+        // TypeORM no permite asignar funciones PostGIS en save(): la fila se inserta y luego se fija location con un UPDATE parametrizado.
+        await repo
+          .createQueryBuilder()
+          .update(ServiceRequest)
+          .set({
+            location: () => 'ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)',
+            approxLocation: () =>
+              'ST_SetSRID(ST_MakePoint(:approxLng, :approxLat), 4326)',
+          })
+          .setParameters({
+            lng: dto.lng,
+            lat: dto.lat,
+            approxLng: approx.lng,
+            approxLat: approx.lat,
+          })
+          .where('id = :id', { id: entity.id })
+          .execute();
+
+        return entity;
+      },
+    );
 
     // Flujo C — solicitud directa a un colaborador específico
-    if (dto.profileColabId) {
-      // Notificar solo a ese colaborador via WebSocket
-      this.collabsGateway.emitNewServiceRequest([dto.profileColabId], {
+    if (targetColab) {
+      // WebSocket solo a ese colaborador (por su userId, no por el id del perfil)
+       this.collabsGateway.emitNewServiceRequest([targetColab.userId], {
         id: saved.id,
         occupationId: saved.occupationId,
-        direction: saved.direction,
         description: saved.description,
-        lat: dto.lat,
-        lng: dto.lng,
+        lat: approx.lat,
+        lng: approx.lng,
       });
+
+      const occupationName =
+        targetColab.occupations.find((o) => o.id === dto.occupationId)?.name ??
+        'Servicio';
 
       // Notificación persistente solo a ese colaborador
-      const occupation = await this.occupationRepository.findOne({
-        where: { id: dto.occupationId },
+      await this.notificationService.notify({
+        userId: targetColab.userId,
+        type: 'service_request_new',
+        title: `Solicitud directa: ${occupationName}`,
+        body: saved.description ?? 'Revisa los detalles de la solicitud',
+        entityType: 'service_request',
+        entityId: saved.id,
       });
-      const occupationName = occupation?.name ?? 'Servicio';
-
-      // Obtener el userId del profileColab
-      const profileColab = await this.profileColabRepository.findOne({
-        where: { id: dto.profileColabId },
-      });
-
-      if (profileColab) {
-        await this.notificationService.notify({
-          userId: profileColab.userId,
-          type: 'service_request_new',
-          title: `Solicitud directa: ${occupationName}`,
-          body: saved.description ?? saved.direction ?? '',
-          entityType: 'service_request',
-          entityId: saved.id,
-        });
-      }
 
       return this.serviceRequestRepository.findOne({
         where: { id: saved.id },
@@ -136,7 +193,7 @@ export class ServiceRequestService {
     }
 
     // Flujo A — solicitud a colaboradores cercanos
-    await this.notifyNearbyRequest(saved, dto.lat, dto.lng);
+    await this.notifyNearbyRequest(saved, approx.lat, approx.lng);
 
     return this.serviceRequestRepository.findOne({
       where: { id: saved.id },
@@ -171,7 +228,6 @@ export class ServiceRequestService {
       {
         id: saved.id,
         occupationId: saved.occupationId,
-        direction: saved.direction,
         description: saved.description,
         lat,
         lng,
@@ -188,7 +244,7 @@ export class ServiceRequestService {
         userId: recipient.userId,
         type: 'service_request_new',
         title: `Nueva solicitud: ${occupationName}`,
-        body: saved.description ?? saved.direction ?? '',
+        body: saved.description ?? 'Revisa los detalles de la solicitud',
         entityType: 'service_request',
         entityId: saved.id,
       }),
@@ -229,15 +285,26 @@ export class ServiceRequestService {
     const requests = await this.serviceRequestRepository
       .createQueryBuilder('sr')
       .where('sr.status = :status', { status: ServiceRequestStatus.PENDING })
-      .andWhere('sr.occupationId IN (:...occupationIds)', { occupationIds })
       .andWhere('sr.userId != :userId', { userId })
       .andWhere(
-        `ST_DWithin(
-          sr.location,
-          ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography,
-          5000
+        `(
+          (
+            sr.profile_colab_id IS NULL
+            AND sr.occupation_id IN (:...occupationIds)
+            AND ST_DWithin(
+              sr.approx_location,
+              ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography,
+              5000
+            )
+          )
+          OR sr.profile_colab_id = :profileColabId
         )`,
-        { lat: location.lat, lng: location.lng },
+        {
+          occupationIds,
+          lat: location.lat,
+          lng: location.lng,
+          profileColabId: profile.id,
+        },
       )
       .andWhere(
         `NOT EXISTS (
@@ -246,15 +313,16 @@ export class ServiceRequestService {
           WHERE p.service_request_id = sr.id
             AND p.profile_colab_id = :profileColabId
         )`,
-        { profileColabId: profile.id },
       )
+      // Abiertas: misma ocupación y a menos de 5 km (sobre la ubicación aproximada). Directas (Flujo C): solo el colaborador elegido, sin radio.
       .addSelect(
         `ST_Distance(
-          sr.location,
+          sr.approx_location,
           ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography
         )`,
         'distance',
       )
+      .addSelect('sr.approxLocation')
       .leftJoinAndSelect('sr.occupation', 'occupation')
       .leftJoinAndSelect('sr.user', 'user')
       .orderBy('sr.creationDate', 'DESC')
@@ -316,9 +384,15 @@ export class ServiceRequestService {
       distanceKm: Number(distanceMeters) / 1000,
     });
 
-    const pending = requests.entities.map((r, i) =>
-      toView(r, requests.raw[i].distance),
-    );
+      const pending = requests.entities.map((r, i) => {
+      const { approxLocation, ...rest } = r;
+      return {
+        ...toView(rest as ServiceRequest, requests.raw[i].distance),
+        // Antes de ser elegido, el colaborador solo ve la ubicación aproximada y no la dirección
+        direction: null,
+        location: approxLocation ?? null,
+      };
+    });
     const accepted = acceptedRaw.entities.map((r, i) =>
       toView(r, acceptedRaw.raw[i].distance),
     );
@@ -332,7 +406,7 @@ export class ServiceRequestService {
       (r) => r.status === ServiceRequestStatus.COMPLETED,
     );
 
-    return [...active, ...pending, ...completed];
+       return [...active, ...pending, ...completed];
   }
 
   // Solicitudes del demandante con sus propuestas (colaboradores en vista pública), el contador de pendientes y si ya fue reabierta.
@@ -377,9 +451,8 @@ export class ServiceRequestService {
    * evitar N+1.
    *
    * - Demandante: solicitudes propias (incluye canceladas sin ganador).
-   * - Colaborador: solicitudes donde su profile_colab fue el ganador, por
-   *   profile_colab_id o por la propuesta aceptada (accept() no persiste
-   *   profile_colab_id). Los cancelados sin ganador no aparecen aquí.
+   * - Colaborador: solicitudes donde fue el ganador (propuesta aceptada o
+   *   conversación de post aceptada). Los cancelados sin ganador no aparecen aquí.
    * - Si cumple ambas, prevalece 'demandante'.
    * - Se excluye el Flujo B: conversación vinculada con post_id no nulo.
    */
@@ -429,20 +502,11 @@ export class ServiceRequestService {
       .setParameter('acceptedStatus', ProposalStatus.ACCEPTED);
 
     if (profile) {
-      qb.andWhere(
-        `(
-          sr.user_id = :userId
-          OR sr.profile_colab_id = :profileColabId
-          OR EXISTS (
-            SELECT 1
-            FROM proposals winnerProposal
-            WHERE winnerProposal.service_request_id = sr.id
-              AND winnerProposal.status = :acceptedStatus
-              AND winnerProposal.profile_colab_id = :profileColabId
-          )
-        )`,
-        { userId, profileColabId: profile.id },
-      );
+      qb.andWhere(`(sr.user_id = :userId OR ${WINNER_CONDITION})`, {
+        userId,
+        winnerColabId: profile.id,
+        winnerAccepted: ProposalStatus.ACCEPTED,
+      });
     } else {
       qb.andWhere('sr.user_id = :userId', { userId });
     }
@@ -488,19 +552,86 @@ export class ServiceRequestService {
     return items.map(({ item }) => item);
   }
 
-  // Detalle de una solicitud con ocupación y propuestas. TODO(PR 2b): validar que userId sea el dueño o un colaborador participante.
+  // Detalle de una solicitud. El dueño y el ganador ven los datos exactos; otro colaborador accede solo si participa o si la solicitud abierta le corresponde, y sin dirección exacta; el resto recibe 404.
   async findOne(id: string, userId: string) {
     const request = await this.serviceRequestRepository.findOne({
       where: { id },
-      relations: ['occupation', 'proposals', 'proposals.profileColab'],
+      relations: [
+        'occupation',
+        'proposals',
+        'proposals.profileColab',
+        'proposals.profileColab.user',
+      ],
     });
 
+    // Se responde 404 (no 403) para no confirmar que la solicitud existe
     if (!request) throw new NotFoundException('Solicitud no encontrada');
 
-    return request;
+    // Dueño: vista completa
+    if (request.userId === userId) {
+      return {
+        ...request,
+        proposals: request.proposals?.map((proposal) => ({
+          ...proposal,
+          profileColab: proposal.profileColab
+            ? toColabPublicView(proposal.profileColab)
+            : undefined,
+        })),
+      };
+    }
+
+    const profile = await this.profileColabRepository.findOne({
+      where: { userId, status: 'active' },
+      relations: ['occupations'],
+    });
+
+    if (!profile) throw new NotFoundException('Solicitud no encontrada');
+
+    const location = await this.redisService.getCollaboratorLocation(userId);
+    const distanceKm = location
+      ? await this.distanceKmTo(id, location.lat, location.lng)
+      : null;
+
+    const isWinner = await this.isWinner(id, profile.id);
+    const isTarget = request.profileColabId === profile.id;
+    const hasProposal =
+      request.proposals?.some((p) => p.profileColabId === profile.id) ?? false;
+    // Solicitud abierta (Flujo A): misma ocupación y a menos de 5 km mientras siga pending
+    const isOpenNearby =
+      !request.profileColabId &&
+      request.status === ServiceRequestStatus.PENDING &&
+      profile.occupations.some((o) => o.id === request.occupationId) &&
+      distanceKm !== null &&
+      distanceKm <= 5;
+
+    if (!isWinner && !isTarget && !hasProposal && !isOpenNearby) {
+      throw new NotFoundException('Solicitud no encontrada');
+    }
+
+    const requester = await this.userRepository.findOne({
+      where: { id: request.userId },
+    });
+    const { proposals, ...rest } = request;
+
+    return {
+      ...rest,
+      // Solo el ganador ve la dirección y la ubicación exactas
+      ...(isWinner
+        ? {}
+        : { direction: null, location: await this.approxPointOf(id) }),
+      user: requester ? toUserPublicView(requester) : null,
+      // Cada colaborador solo ve sus propias cotizaciones
+      proposals: (proposals ?? [])
+        .filter((p) => p.profileColabId === profile.id)
+        .map((proposal) => ({
+          ...proposal,
+          profileColab: toColabPublicView(proposal.profileColab),
+        })),
+      distanceKm,
+    };
   }
 
-  // Cambia el estado de una solicitud (solo el dueño). TODO(PR 2b): validar las transiciones permitidas entre estados.
+    // Cambia el estado de una solicitud (solo el dueño). El único cambio manual permitido es cancelar, que reutiliza cancel() para cerrar chats, rechazar propuestas y notificar.
   async updateStatus(
     id: string,
     userId: string,
@@ -519,23 +650,13 @@ export class ServiceRequestService {
       );
     }
 
-    request.status = dto.status;
-
-    if (dto.status === ServiceRequestStatus.COMPLETED) {
-      request.completionDate = new Date();
+    if (dto.status !== ServiceRequestStatus.CANCELLED) {
+      throw new BadRequestException(
+        'El estado solo cambia con las acciones de iniciar, completar o cancelar el servicio',
+      );
     }
 
-    if (dto.status === ServiceRequestStatus.ACCEPTED) {
-      request.acceptanceDate = new Date();
-    }
-
-    if (dto.status === ServiceRequestStatus.CANCELLED) {
-      // Solo el dueño llega aquí (guard de arriba).
-      request.cancelledBy = CancelledBy.DEMANDANTE;
-      request.cancelledAt = new Date();
-    }
-
-    return this.serviceRequestRepository.save(request);
+    return this.cancel(id, userId);
   }
 
   // Inicia el trabajo (accepted → in_progress) — exclusivo del colaborador
@@ -561,26 +682,8 @@ export class ServiceRequestService {
       throw new ForbiddenException('Esta solicitud no está en estado aceptado');
     }
 
-    // Solo el colaborador cuya propuesta fue aceptada puede iniciar el trabajo
-    const winner = await this.serviceRequestRepository
-      .createQueryBuilder('sr')
-      .where('sr.id = :id', { id })
-      .andWhere(
-        `EXISTS (
-          SELECT 1
-          FROM proposals p
-          WHERE p.service_request_id = sr.id
-            AND p.profile_colab_id = :profileColabId
-            AND p.status = :acceptedStatus
-        )`,
-        {
-          profileColabId: profile.id,
-          acceptedStatus: ProposalStatus.ACCEPTED,
-        },
-      )
-      .getOne();
-
-    if (!winner) {
+    // Solo el colaborador ganador puede iniciar el trabajo
+    if (!(await this.isWinner(id, profile.id))) {
       throw new ForbiddenException(
         'Solo el colaborador cuya propuesta fue aceptada puede iniciar el trabajo',
       );
@@ -616,32 +719,12 @@ export class ServiceRequestService {
         'Esta solicitud no está en estado en proceso',
       );
     }
-
-    // Solo el colaborador cuya propuesta fue aceptada puede finalizar
-    const winner = await this.serviceRequestRepository
-      .createQueryBuilder('sr')
-      .where('sr.id = :id', { id })
-      .andWhere(
-        `EXISTS (
-          SELECT 1
-          FROM proposals p
-          WHERE p.service_request_id = sr.id
-            AND p.profile_colab_id = :profileColabId
-            AND p.status = :acceptedStatus
-        )`,
-        {
-          profileColabId: profile.id,
-          acceptedStatus: ProposalStatus.ACCEPTED,
-        },
-      )
-      .getOne();
-
-    if (!winner) {
+  // Solo el colaborador ganador puede finalizar
+    if (!(await this.isWinner(id, profile.id))) {
       throw new ForbiddenException(
         'Solo el colaborador cuya propuesta fue aceptada puede finalizar el servicio',
       );
     }
-
     request.status = ServiceRequestStatus.COMPLETED;
     request.completionDate = new Date();
     const saved = await this.serviceRequestRepository.save(request);
@@ -720,28 +803,9 @@ export class ServiceRequestService {
       });
 
       if (profile) {
-        const winner = await this.serviceRequestRepository
-          .createQueryBuilder('sr')
-          .where('sr.id = :id', { id })
-          .andWhere(
-            `EXISTS (
-              SELECT 1
-              FROM proposals p
-              WHERE p.service_request_id = sr.id
-                AND p.profile_colab_id = :profileColabId
-                AND p.status = :acceptedStatus
-            )`,
-            {
-              profileColabId: profile.id,
-              acceptedStatus: ProposalStatus.ACCEPTED,
-            },
-          )
-          .getOne();
-
-        isWinner = !!winner;
+        isWinner = await this.isWinner(id, profile.id);
       }
     }
-
     if (!isOwner && !isWinner) {
       throw new ForbiddenException(
         'No tienes permiso para cancelar esta solicitud',
@@ -808,6 +872,13 @@ export class ServiceRequestService {
         const counterpartUserId = conversation.profileColab?.userId;
         if (counterpartUserId) counterpartUserIds.add(counterpartUserId);
       }
+      // Solicitud directa cancelada antes de que haya chat: se avisa igual al colaborador elegido
+      if (request.profileColabId) {
+        const target = await this.profileColabRepository.findOne({
+          where: { id: request.profileColabId },
+        });
+        if (target) counterpartUserIds.add(target.userId);
+      }
     } else {
       counterpartUserIds.add(request.userId);
     }
@@ -844,11 +915,10 @@ export class ServiceRequestService {
 
   /**
    * Servicios cancelados del usuario autenticado que tuvieron colaborador
-   * ganador. Cubre:
-   * - Flujo C/directo: profileColabId se guarda al crear la solicitud.
-   * - Flujo A/B: el ganador está en la propuesta aceptada (el accept actual
-   *   no persiste profile_colab_id en service_requests).
-   * Se excluyen los cancelados en pending sin colaborador.
+   * ganador, es decir, con una propuesta aceptada (Flujos A y C).
+   * Se excluyen los cancelados sin ganador (por ejemplo, una solicitud
+   * directa cancelada antes de que el colaborador fuera elegido) y los que
+   * ya tienen reporte.
    */
   async findCancelledWithColab(userId: string, search?: string) {
     const qb = this.serviceRequestRepository
@@ -864,15 +934,12 @@ export class ServiceRequestService {
       .andWhere('sr.status = :status', {
         status: ServiceRequestStatus.CANCELLED,
       })
-      .andWhere(
-        `(
-          sr.profile_colab_id IS NOT NULL
-          OR EXISTS (
-            SELECT 1
-            FROM proposals p
-            WHERE p.service_request_id = sr.id
-              AND p.status = :acceptedStatus
-          )
+     .andWhere(
+        `EXISTS (
+          SELECT 1
+          FROM proposals p
+          WHERE p.service_request_id = sr.id
+            AND p.status = :acceptedStatus
         )`,
         { acceptedStatus: ProposalStatus.ACCEPTED },
       ).andWhere(`
@@ -894,11 +961,9 @@ export class ServiceRequestService {
     const requests = await qb.orderBy('sr.creationDate', 'DESC').getMany();
 
     return requests.flatMap((request) => {
-      const winnerProfileColabId =
-        request.profileColabId ??
-        request.proposals?.find(
-          (proposal) => proposal.status === (ProposalStatus.ACCEPTED as string),
-        )?.profileColabId;
+       const winnerProfileColabId = request.proposals?.find(
+        (proposal) => proposal.status === (ProposalStatus.ACCEPTED as string),
+      )?.profileColabId;
 
       if (!winnerProfileColabId) return [];
 
@@ -946,11 +1011,11 @@ export class ServiceRequestService {
       throw new ConflictException('Esta solicitud ya fue reabierta');
     }
 
-    // Coordenadas del servicio original (pueden ser null en Flujo B)
+    // Coordenadas aproximadas del servicio original (pueden ser null en Flujo B)
     const coords = await this.serviceRequestRepository
       .createQueryBuilder('sr')
-      .select('ST_X(sr.location::geometry)', 'lng')
-      .addSelect('ST_Y(sr.location::geometry)', 'lat')
+      .select('ST_X(sr.approx_location::geometry)', 'lng')
+      .addSelect('ST_Y(sr.approx_location::geometry)', 'lat')
       .where('sr.id = :id', { id })
       .getRawOne();
 
@@ -992,6 +1057,8 @@ export class ServiceRequestService {
         .set({
           location: () =>
             '(SELECT location FROM service_requests WHERE id = :sourceId)',
+          approxLocation: () =>
+            '(SELECT approx_location FROM service_requests WHERE id = :sourceId)',
         })
         .setParameters({ sourceId: id })
         .where('id = :id', { id: saved.id })
@@ -1004,6 +1071,59 @@ export class ServiceRequestService {
       where: { id: saved.id },
       relations: ['occupation'],
     });
+  }
+
+  // Indica si el colaborador es el ganador del servicio (misma regla para todos los flujos).
+  private async isWinner(
+    serviceRequestId: string,
+    profileColabId: string,
+  ): Promise<boolean> {
+    const count = await this.serviceRequestRepository
+      .createQueryBuilder('sr')
+      .where('sr.id = :id', { id: serviceRequestId })
+      .andWhere(WINNER_CONDITION, {
+        winnerColabId: profileColabId,
+        winnerAccepted: ProposalStatus.ACCEPTED,
+      })
+      .getCount();
+
+    return count > 0;
+  }
+
+   // Punto aproximado de la solicitud en el mismo formato GeoJSON que location; null si no tiene.
+  private async approxPointOf(serviceRequestId: string) {
+    const row = await this.serviceRequestRepository
+      .createQueryBuilder('sr')
+      .select('ST_X(sr.approx_location::geometry)', 'lng')
+      .addSelect('ST_Y(sr.approx_location::geometry)', 'lat')
+      .where('sr.id = :id', { id: serviceRequestId })
+      .getRawOne();
+
+    return row?.lng != null && row?.lat != null
+      ? { type: 'Point', coordinates: [Number(row.lng), Number(row.lat)] }
+      : null;
+  }
+
+  // Distancia en km entre el punto aproximado de una solicitud y un punto dado (PostGIS); null si no tiene ubicación.
+  private async distanceKmTo(
+    serviceRequestId: string,
+    lat: number,
+    lng: number,
+  ): Promise<number | null> {
+    const row = await this.serviceRequestRepository
+      .createQueryBuilder('sr')
+      .select(
+        `ST_Distance(
+          sr.approx_location,
+          ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography
+        )`,
+        'distance',
+      )
+      .where('sr.id = :id', { id: serviceRequestId })
+      .setParameters({ lat, lng })
+      .getRawOne();
+
+    return row?.distance != null ? Number(row.distance) / 1000 : null;
   }
 
   // Fórmula Haversine — distancia entre dos puntos en km

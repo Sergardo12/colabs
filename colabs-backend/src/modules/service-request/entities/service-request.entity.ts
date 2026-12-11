@@ -32,6 +32,17 @@ export class ServiceRequest extends BaseEntity {
   })
   location?: string;
 
+  // Ubicación desplazada 150–400 m: es la única que ven los colaboradores antes de ser elegidos
+  @Column({
+    name: 'approx_location',
+    type: 'geography',
+    spatialFeatureType: 'Point',
+    srid: 4326,
+    nullable: true,
+    select: false,
+  })
+  approxLocation?: string;
+
   @Column({ type: 'varchar', length: 255, nullable: true })
   direction?: string;
 

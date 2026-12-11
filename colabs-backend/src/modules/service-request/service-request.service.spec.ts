@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import { ServiceRequestService } from './service-request.service';
 import { ServiceRequest } from './entities/service-request.entity';
@@ -13,6 +13,7 @@ import { RedisService } from '../../common/services/redis.service';
 import { CollabsGateway } from '../gateway/colabs.gateway';
 import { CancelledBy } from '../../common/enums/cancelled-by.enum';
 import { ServiceRequestStatus } from '../../common/enums/service-request-status.enum';
+import { ProposalStatus } from 'src/common/enums/proposal-status.enum';
 
 interface QbMock {
   leftJoinAndSelect: jest.Mock<QbMock, []>;
@@ -33,8 +34,7 @@ describe('ServiceRequestService.findCancelledWithColab', () => {
   let reportedIds: Set<string>;
   let serviceRequestRepository: ServiceRequestRepoMock;
   let service: ServiceRequestService;
-  let saved: ServiceRequest;
-  let updateQb: any;
+
 
   beforeEach(() => {
     andWhereCalls = [];
@@ -42,15 +42,21 @@ describe('ServiceRequestService.findCancelledWithColab', () => {
       {
         id: 'sr-unreported',
         description: 'sin reporte',
-        profileColabId: 'pc-1',
         occupationId: 'occ-1',
         occupation: { id: 'occ-1', name: 'Electricista', image: null },
-        proposals: [],
+        proposals: [{ status: 'accepted', profileColabId: 'pc-1' }],
       },
       {
         id: 'sr-reported',
         description: 'reportado',
-        profileColabId: 'pc-2',
+        occupationId: 'occ-1',
+        occupation: { id: 'occ-1', name: 'Electricista', image: null },
+        proposals: [{ status: 'accepted', profileColabId: 'pc-2' }],
+      },
+      {
+        id: 'sr-directa-sin-aceptar',
+        description: 'directa cancelada en pending',
+        profileColabId: 'pc-3',
         occupationId: 'occ-1',
         occupation: { id: 'occ-1', name: 'Electricista', image: null },
         proposals: [],
@@ -133,6 +139,12 @@ describe('ServiceRequestService.findCancelledWithColab', () => {
       }),
     ]);
   });
+
+  it('no incluye una solicitud directa cancelada sin propuesta aceptada', async () => {
+    const result = await service.findCancelledWithColab('user-1');
+
+    expect(result.map((r) => r.id)).not.toContain('sr-directa-sin-aceptar');
+  });
 });
 
 describe('ServiceRequestService.create — Flujo A recipients', () => {
@@ -172,8 +184,12 @@ describe('ServiceRequestService.create — Flujo A recipients', () => {
     save: jest.Mock<Promise<ServiceRequest>, [ServiceRequest]>;
     createQueryBuilder: jest.Mock<any, []>;
     findOne: jest.Mock<Promise<ServiceRequest>, [any]>;
+    manager?: any;
   };
-  let profileColabRepository: { createQueryBuilder: jest.Mock };
+ let profileColabRepository: {
+    createQueryBuilder: jest.Mock;
+    findOne: jest.Mock;
+  };
   let occupationRepository: { findOne: jest.Mock };
   let notificationService: {
     notify: jest.Mock<Promise<{ id: string }>, [NotifyDto]>;
@@ -185,6 +201,7 @@ describe('ServiceRequestService.create — Flujo A recipients', () => {
     emitNewServiceRequest: jest.Mock<void, [string[], Record<string, unknown>]>;
   };
   let saved: ServiceRequest;
+  let updateQb: any;
 
   beforeEach(() => {
     saved = {
@@ -207,6 +224,7 @@ describe('ServiceRequestService.create — Flujo A recipients', () => {
       create: jest.fn<ServiceRequest, [Partial<ServiceRequest>]>(
         (entity: Partial<ServiceRequest>) => entity as ServiceRequest,
       ),
+      
       save: jest
         .fn<Promise<ServiceRequest>, [ServiceRequest]>()
         .mockResolvedValue(saved),
@@ -215,9 +233,15 @@ describe('ServiceRequestService.create — Flujo A recipients', () => {
         .fn<Promise<ServiceRequest>, [any]>()
         .mockResolvedValue(saved),
     };
+    serviceRequestRepository.manager = {
+      transaction: jest.fn((cb: (m: any) => Promise<unknown>) =>
+        cb({ getRepository: () => serviceRequestRepository }),
+      ),
+    };
 
-    profileColabRepository = {
+     profileColabRepository = {
       createQueryBuilder: jest.fn(),
+      findOne: jest.fn(),
     };
 
     occupationRepository = {
@@ -360,19 +384,104 @@ describe('ServiceRequestService.create — Flujo A recipients', () => {
     expect(emittedUserIds()).toEqual([nearId, near2Id]);
   });
 
-    it('guarda la ubicación con parámetros, sin interpolar coordenadas en el SQL', async () => {
+   it('guarda la ubicación con parámetros y una ubicación aproximada distinta', async () => {
     redisService.findNearbyCollaborators.mockResolvedValue([]);
 
     await createRequest();
 
-    expect(updateQb.setParameters).toHaveBeenCalledWith({
-      lng: requestLng,
-      lat: requestLat,
-    });
-    const setArg = updateQb.set.mock.calls[0][0] as { location: () => string };
+    expect(updateQb.setParameters).toHaveBeenCalledWith(
+      expect.objectContaining({ lng: requestLng, lat: requestLat }),
+    );
+    const params = updateQb.setParameters.mock.calls[0][0];
+    expect(params.approxLat).not.toBe(requestLat);
+    expect(params.approxLng).not.toBe(requestLng);
+
+    const setArg = updateQb.set.mock.calls[0][0] as {
+      location: () => string;
+      approxLocation: () => string;
+    };
     expect(setArg.location()).toBe('ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)');
+    expect(setArg.approxLocation()).toBe(
+      'ST_SetSRID(ST_MakePoint(:approxLng, :approxLat), 4326)',
+    );
   });
+
+  it('el payload del WebSocket no incluye la dirección y usa coordenadas aproximadas', async () => {
+    redisService.findNearbyCollaborators.mockResolvedValue([near]);
+
+    await createRequest();
+
+    const payload = gateway.emitNewServiceRequest.mock.calls[0][1];
+    expect(payload).not.toHaveProperty('direction');
+    expect(payload.lat).not.toBe(requestLat);
+    expect(payload.lng).not.toBe(requestLng);
+  });
+  
+   describe('Flujo C — solicitud directa', () => {
+    const targetProfile = {
+      id: 'pc-target',
+      userId: 'user-target',
+      status: 'active',
+      user: { status: 'active' },
+      occupations: [{ id: occupationId, name: 'Electricista' }],
+    };
+
+    const createDirect = () =>
+      service.create(requesterId, {
+        lat: requestLat,
+        lng: requestLng,
+        direction: 'Av. Larco 420',
+        occupationId,
+        description: 'Fuga de agua',
+        profileColabId: 'pc-target',
+      });
+
+    it('emite y notifica al userId del colaborador, no a su profileColabId', async () => {
+      profileColabRepository.findOne.mockResolvedValue(targetProfile);
+
+      await createDirect();
+
+      expect(gateway.emitNewServiceRequest).toHaveBeenCalledWith(
+        ['user-target'],
+        expect.objectContaining({ id: saved.id }),
+      );
+      expect(notifiedUserIds()).toEqual(['user-target']);
+      expect(redisService.findNearbyCollaborators).not.toHaveBeenCalled();
+    });
+
+    it('rechaza un colaborador inactivo sin guardar nada', async () => {
+      profileColabRepository.findOne.mockResolvedValue({
+        ...targetProfile,
+        status: 'inactive',
+      });
+
+      await expect(createDirect()).rejects.toBeInstanceOf(NotFoundException);
+      expect(serviceRequestRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('rechaza enviarse una solicitud a sí mismo', async () => {
+      profileColabRepository.findOne.mockResolvedValue({
+        ...targetProfile,
+        userId: requesterId,
+      });
+
+      await expect(createDirect()).rejects.toBeInstanceOf(BadRequestException);
+      expect(serviceRequestRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('rechaza una ocupación que el colaborador no ofrece', async () => {
+      profileColabRepository.findOne.mockResolvedValue({
+        ...targetProfile,
+        occupations: [{ id: 'otra-ocupacion', name: 'Pintura' }],
+      });
+
+      await expect(createDirect()).rejects.toBeInstanceOf(BadRequestException);
+      expect(serviceRequestRepository.save).not.toHaveBeenCalled();
+    });
 });
+    });
+  
+
 
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unnecessary-type-assertion */
 describe('ServiceRequestService.findHistory', () => {
@@ -592,12 +701,14 @@ describe('ServiceRequestService.findHistory', () => {
     expect(item.viewerRole).toBe('demandante');
     expect(item.cancelledBy).toBeNull();
     expect(item.historyDate).toBe('2026-01-02T00:00:00.000Z');
-    expect(conditions()).not.toContain('winnerProposal.profile_colab_id');
+    expect(conditions()).not.toContain('winnerColabId');
 
     profile = { id: 'pc-1' };
     await service.findHistory('colab-user');
-    expect(conditions()).toContain('winnerProposal.profile_colab_id');
-    expect(conditions()).toContain('sr.profile_colab_id = :profileColabId');
+    expect(conditions()).toContain('wp.profile_colab_id = :winnerColabId');
+    expect(conditions()).toContain('wc.profile_colab_id = :winnerColabId');
+    // Una solicitud directa que el colaborador nunca aceptó no lo vuelve ganador
+    expect(conditions()).not.toContain('sr.profile_colab_id');
   });
 
   it('excluye el Flujo B por conversación con post_id', async () => {
@@ -665,7 +776,7 @@ describe('ServiceRequestService.findHistory', () => {
     expect(result[0].viewerRole).toBe('demandante');
     expect(conditions()).toContain('sr.user_id = :userId');
     expect(conditions()).not.toContain('profile_colab_id');
-    expect(conditions()).not.toContain('winnerProposal');
+    expect(conditions()).not.toContain('winnerColabId');
   });
 });
 
@@ -684,7 +795,7 @@ describe('ServiceRequestService.cancel — cancelled_by / cancelled_at', () => {
   const winnerQuery = () => ({
     where: jest.fn().mockReturnThis(),
     andWhere: jest.fn().mockReturnThis(),
-    getOne: jest.fn(() => Promise.resolve(winner)),
+    getCount: jest.fn(() => Promise.resolve(winner ? 1 : 0)),
   });
 
   beforeEach(() => {
@@ -769,12 +880,30 @@ describe('ServiceRequestService.cancel — cancelled_by / cancelled_at', () => {
     );
     expect(savedEntity).toBeNull();
   });
+   it('consulta el ganador por propuesta aceptada o conversación de post aceptada', async () => {
+    winner = { id: 'sr-1' };
+    profileColabRepository.findOne.mockResolvedValue({
+      id: 'pc-1',
+      userId: 'colab',
+    });
+    const qb = winnerQuery();
+    serviceRequestRepository.createQueryBuilder.mockReturnValue(qb);
+
+    await service.cancel('sr-1', 'colab');
+
+    const [condition, params] = qb.andWhere.mock.calls[0];
+    expect(condition).toContain('FROM proposals wp');
+    expect(condition).toContain('FROM conversations wc');
+    expect(params).toEqual({
+      winnerColabId: 'pc-1',
+      winnerAccepted: ProposalStatus.ACCEPTED,
+    });
+  });
 });
 
-describe('ServiceRequestService.updateStatus — cancelled_by / cancelled_at', () => {
+describe('ServiceRequestService.updateStatus', () => {
   let service: ServiceRequestService;
   let request: any;
-  let savedEntity: any;
   let serviceRequestRepository: any;
 
   beforeEach(() => {
@@ -783,14 +912,10 @@ describe('ServiceRequestService.updateStatus — cancelled_by / cancelled_at', (
       userId: 'owner',
       status: ServiceRequestStatus.PENDING,
     };
-    savedEntity = null;
 
     serviceRequestRepository = {
       findOne: jest.fn(() => Promise.resolve(request)),
-      save: jest.fn((entity: any) => {
-        savedEntity = entity;
-        return Promise.resolve(entity);
-      }),
+      save: jest.fn((entity: any) => Promise.resolve(entity)),
     };
 
     service = new ServiceRequestService(
@@ -798,22 +923,198 @@ describe('ServiceRequestService.updateStatus — cancelled_by / cancelled_at', (
       null as unknown as Repository<ProfileColab>,
       null as unknown as Repository<User>,
       null as unknown as Repository<Occupation>,
+      {
+        find: jest.fn(() => Promise.resolve([])),
+        save: jest.fn(),
+      } as unknown as Repository<Conversation>,
+      null as unknown as Repository<Message>,
+      {
+        update: jest.fn(() => Promise.resolve({})),
+      } as unknown as Repository<Proposal>,
+      {
+        notify: jest.fn(() => Promise.resolve({ id: 'n-1' })),
+      } as unknown as NotificationService,
+      null as unknown as RedisService,
+      {
+        emitNewMessage: jest.fn(),
+        emitNewNotification: jest.fn(),
+      } as unknown as CollabsGateway,
+    );
+  });
+
+  it('cancelar delega en cancel(): marca demandante y cancelledAt', async () => {
+    const result: any = await service.updateStatus('sr-1', 'owner', {
+      status: ServiceRequestStatus.CANCELLED,
+    });
+
+    expect(result.status).toBe(ServiceRequestStatus.CANCELLED);
+    expect(result.cancelledBy).toBe(CancelledBy.DEMANDANTE);
+    expect(result.cancelledAt).toBeInstanceOf(Date);
+  });
+
+  it.each([
+    ServiceRequestStatus.PENDING,
+    ServiceRequestStatus.ACCEPTED,
+    ServiceRequestStatus.IN_PROGRESS,
+    ServiceRequestStatus.COMPLETED,
+  ])('rechaza cambiar manualmente a %s', async (status) => {
+    await expect(
+      service.updateStatus('sr-1', 'owner', { status }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(serviceRequestRepository.save).not.toHaveBeenCalled();
+  });
+
+  it('rechaza a un usuario que no es el dueño', async () => {
+    await expect(
+      service.updateStatus('sr-1', 'intruso', {
+        status: ServiceRequestStatus.CANCELLED,
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(serviceRequestRepository.save).not.toHaveBeenCalled();
+  });
+});
+
+describe('ServiceRequestService.findOne — autorización', () => {
+  let service: ServiceRequestService;
+  let request: any;
+  let profile: any;
+  let winner: boolean;
+  let location: { lat: number; lng: number } | null;
+  let distanceKm: number | null;
+
+  beforeEach(() => {
+    request = {
+      id: 'sr-1',
+      userId: 'owner',
+      occupationId: 'occ-1',
+      direction: 'Av. Larco 420',
+      location: 'POINT(-77.042 -12.046)',
+      status: ServiceRequestStatus.PENDING,
+      profileColabId: null,
+      proposals: [],
+    };
+    profile = { id: 'pc-1', occupations: [{ id: 'occ-1' }] };
+    winner = false;
+    location = { lat: -12.046, lng: -77.042 };
+    distanceKm = 2;
+
+    const qb: any = {
+      select: jest.fn(() => qb),
+      addSelect: jest.fn(() => qb),
+      where: jest.fn(() => qb),
+      andWhere: jest.fn(() => qb),
+      setParameters: jest.fn(() => qb),
+      getCount: jest.fn(() => Promise.resolve(winner ? 1 : 0)),
+      getRawOne: jest.fn(() =>
+        Promise.resolve(
+          distanceKm === null
+            ? null
+            : { distance: distanceKm * 1000, lng: -77.04, lat: -12.05 },
+        ),
+      ),
+    };
+
+    service = new ServiceRequestService(
+      {
+        findOne: jest.fn(() => Promise.resolve(request)),
+        createQueryBuilder: jest.fn(() => qb),
+      } as unknown as Repository<ServiceRequest>,
+      {
+        findOne: jest.fn(() => Promise.resolve(profile)),
+      } as unknown as Repository<ProfileColab>,
+      {
+        findOne: jest.fn(() =>
+          Promise.resolve({
+            id: 'owner',
+            name: 'Ana',
+            lastName: 'Pérez',
+            imageProfile: null,
+          }),
+        ),
+      } as unknown as Repository<User>,
+      null as unknown as Repository<Occupation>,
       null as unknown as Repository<Conversation>,
       null as unknown as Repository<Message>,
       null as unknown as Repository<Proposal>,
       null as unknown as NotificationService,
-      null as unknown as RedisService,
+      {
+        getCollaboratorLocation: jest.fn(() => Promise.resolve(location)),
+      } as unknown as RedisService,
       null as unknown as CollabsGateway,
     );
   });
 
-  it('marca demandante y cancelledAt al actualizar a cancelled', async () => {
-    await service.updateStatus('sr-1', 'owner', {
-      status: ServiceRequestStatus.CANCELLED,
-    });
+  it('el dueño ve la solicitud con la dirección exacta', async () => {
+    const result: any = await service.findOne('sr-1', 'owner');
 
-    expect(savedEntity.status).toBe(ServiceRequestStatus.CANCELLED);
-    expect(savedEntity.cancelledBy).toBe(CancelledBy.DEMANDANTE);
-    expect(savedEntity.cancelledAt).toBeInstanceOf(Date);
+    expect(result.direction).toBe('Av. Larco 420');
+    expect(result.location).toBe('POINT(-77.042 -12.046)');
+  });
+
+  it('un usuario sin perfil de colaborador recibe 404', async () => {
+    profile = null;
+
+    await expect(service.findOne('sr-1', 'extraño')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('un colaborador de otra ocupación recibe 404', async () => {
+    profile.occupations = [{ id: 'otra' }];
+
+    await expect(service.findOne('sr-1', 'colab')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('una solicitud abierta a más de 5 km recibe 404', async () => {
+    distanceKm = 6;
+
+    await expect(service.findOne('sr-1', 'colab')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('una solicitud abierta cercana de su ocupación se ve sin dirección exacta', async () => {
+    const result: any = await service.findOne('sr-1', 'colab');
+
+    expect(result.direction).toBeNull();
+    expect(result.location).toEqual({
+      type: 'Point',
+      coordinates: [-77.04, -12.05],
+    });
+    expect(result.distanceKm).toBe(2);
+    expect(result.user.name).toBe('Ana');
+  });
+
+  it('una solicitud directa a otro colaborador recibe 404', async () => {
+    request.profileColabId = 'pc-otro';
+
+    await expect(service.findOne('sr-1', 'colab')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('el destinatario de una solicitud directa la ve sin dirección, aunque esté lejos', async () => {
+    request.profileColabId = 'pc-1';
+    distanceKm = 30;
+
+    const result: any = await service.findOne('sr-1', 'colab');
+
+    expect(result.direction).toBeNull();
+    expect(result.location).toEqual({
+      type: 'Point',
+      coordinates: [-77.04, -12.05],
+    });
+  });
+
+  it('el ganador ve la dirección exacta', async () => {
+    request.status = ServiceRequestStatus.ACCEPTED;
+    winner = true;
+
+    const result: any = await service.findOne('sr-1', 'colab');
+
+    expect(result.direction).toBe('Av. Larco 420');
+    expect(result.location).toBe('POINT(-77.042 -12.046)');
   });
 });

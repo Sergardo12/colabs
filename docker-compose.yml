@@ -42,6 +42,7 @@ services:
     volumes:
       - ./colabs-backend:/app
       - /app/node_modules
+      - ./secrets:/secrets:ro
     command: yarn start:dev
     environment:
       TZ: UTC
@@ -70,6 +71,8 @@ services:
       B2_PUBLIC_BASE_URL: ${B2_PUBLIC_BASE_URL}
       # Location TTL
       LOCATION_TTL_SECONDS: ${LOCATION_TTL_SECONDS:-7200}
+      # Firebase (push)
+      FIREBASE_CREDENTIALS_PATH: ${FIREBASE_CREDENTIALS_PATH}
     expose:
       - "${BACKEND_PORT}"
     networks:

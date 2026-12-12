@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger  } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Notification } from './entities/notification.entity';
@@ -8,12 +8,18 @@ import { Proposal } from '../proposal/entities/proposal.entity';
 import { ProfileColab } from '../profile-colab/entities/profile-colab.entity';
 import { User } from '../users/entities/user.entity';
 import { Occupation } from '../occupation/entities/occupation.entity';
+import { DeviceToken } from './entities/device-token.entity';
+import { FcmService } from './fcm.service';
+import { DeviceTokenService } from './device-token.service';
 
 @Injectable()
 export class NotificationService {
+  private readonly logger = new Logger(NotificationService.name);
   constructor(
     @InjectRepository(Notification)
     private notificationRepository: Repository<Notification>,
+    private deviceTokenService: DeviceTokenService,
+    private fcmService: FcmService,
   ) {}
 
   // Método interno — lo usan otros servicios
@@ -30,7 +36,44 @@ export class NotificationService {
       isRead: false,
     });
 
-    return this.notificationRepository.save(notification);
+    const saved = await this.notificationRepository.save(notification);
+
+    // Push en segundo plano: un fallo de FCM nunca rompe la notificación ni quien la creó
+    void this.sendPush(saved);
+
+    return saved;
+  }
+
+  // Envía el push a los dispositivos del usuario. No lanza errores.
+  private async sendPush(notification: Notification) {
+    try {
+      if (!this.fcmService.enabled) return;
+
+      const tokens = await this.deviceTokenService.findTokensByUserId(
+        notification.userId,
+      );
+      if (tokens.length === 0) return;
+
+      // Payload mínimo: nunca va la dirección; el detalle se pide por HTTP autenticado
+      const data: Record<string, string> = {
+        notificationId: notification.id,
+        type: notification.type,
+      };
+      if (notification.entityType) data.entityType = notification.entityType;
+      if (notification.entityId) data.entityId = notification.entityId;
+
+      const deadTokens = await this.fcmService.send(tokens, {
+        title: notification.title,
+        body: notification.body ?? '',
+        data,
+      });
+
+      await this.deviceTokenService.removeTokens(deadTokens);
+    } catch (error) {
+      this.logger.warn(
+        `No se pudo enviar el push de la notificación ${notification.id} (${(error as Error).name})`,
+      );
+    }
   }
 
   async findMyNotifications(userId: string) {
@@ -49,6 +92,7 @@ export class NotificationService {
       .leftJoin(ServiceRequest, 'sr', 'sr.id::text = n.entity_id')
       .leftJoin(User, 'requester', 'requester.id = sr.user_id')
       .leftJoin(Occupation, 'occ', 'occ.id = sr.occupation_id')
+      .leftJoin(ProfileColab, 'vcolab', 'vcolab.user_id = n.user_id')
       .select([
         'n.id AS id',
         'n.user_id AS "userId"',
@@ -60,7 +104,23 @@ export class NotificationService {
         'n.is_read AS "isRead"',
         'n.creation_date AS "creationDate"',
         'sr.description AS "srDescription"',
-        'sr.direction AS "srDirection"',
+        // La dirección exacta solo la ve el dueño de la solicitud o el colaborador ganador
+        `CASE
+          WHEN sr.user_id = n.user_id THEN sr.direction
+          WHEN EXISTS (
+            SELECT 1 FROM proposals wp
+            WHERE wp.service_request_id = sr.id
+              AND wp.profile_colab_id = vcolab.id
+              AND wp.status = 'accepted'
+          ) OR EXISTS (
+            SELECT 1 FROM conversations wc
+            WHERE wc.service_request_id = sr.id
+              AND wc.post_id IS NOT NULL
+              AND wc.profile_colab_id = vcolab.id
+              AND wc.status = 'accepted'
+          ) THEN sr.direction
+          ELSE NULL
+        END AS "srDirection"`,
         'occ.name AS "occupationName"',
         'requester.id AS "requesterId"',
         'requester.name AS "requesterName"',

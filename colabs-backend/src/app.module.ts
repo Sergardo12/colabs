@@ -23,12 +23,13 @@ import { SupportModule } from './modules/support/support.module';
 import storageB2Config from './config/storage.config';
 import { StorageModule } from './modules/storage/storage.module';
 import { StatisticsModule } from './modules/statistics/statistics.module';
+import firebaseConfig from './config/firebase.config';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [databaseConfig, redisConfig, jwtConfig, storageB2Config],
+      load: [databaseConfig, redisConfig, jwtConfig, storageB2Config, firebaseConfig],
       envFilePath: '.env',
     }),
     TypeOrmModule.forRootAsync({

@@ -223,11 +223,11 @@ class _RequestTile extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       leading: CircleAvatar(
         backgroundColor: isSelected
-            ? const Color(0xFF1E41BC)
-            : Color(0xFF1E41BC).withValues(alpha: 0.1),
+            ? const Color(0xFFFF6200)
+            : Color(0xFFFF6200).withValues(alpha: 0.1),
         child: Icon(
           Icons.build_outlined,
-          color: isSelected ? Colors.white : const Color(0xFF1E41BC),
+          color: isSelected ? Colors.white : const Color(0xFFFF6200),
           size: 18,
         ),
       ),
@@ -245,7 +245,7 @@ class _RequestTile extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
       ),
       trailing: isSelected
-          ? const Icon(Icons.check_circle, color: Color(0xFF1E41BC))
+          ? const Icon(Icons.check_circle, color: Color(0xFFFF6200))
           : null,
       onTap: onTap,
     );

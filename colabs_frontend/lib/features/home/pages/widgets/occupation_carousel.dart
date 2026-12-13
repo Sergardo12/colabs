@@ -7,8 +7,8 @@ class OccupationCarousel extends StatelessWidget {
 
   // Placeholder hasta que tengamos el endpoint de ocupaciones
   static const List<Map<String, dynamic>> _occupations = [
-    {'name': 'Electricidad', 'color': Color(0xFF1E41BC)},
-    {'name': 'Carpintería',  'color': Color(0xFF017DB0)},
+    {'name': 'Electricidad', 'color': Color(0xFFFF6200)},
+    {'name': 'Carpintería',  'color': Color(0xFFFF7F29)},
     {'name': 'Gasfitería',   'color': Color(0xFF0D5C8A)},
     {'name': 'Repostería',   'color': Color(0xFF6B3FA0)},
     {'name': 'Jardinería',   'color': Color(0xFF2E7D32)},

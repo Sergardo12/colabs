@@ -198,7 +198,7 @@ class _SwipeToCompleteSliderState extends State<SwipeToCompleteSlider>
                                     height: 22,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2.5,
-                                      color: Color(0xFF1E41BC),
+                                      color: Color(0xFFFF6200),
                                     ),
                                   )
                                 : Icon(

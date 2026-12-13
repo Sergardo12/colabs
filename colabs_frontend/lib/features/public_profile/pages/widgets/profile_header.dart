@@ -25,9 +25,9 @@ class ProfileHeader extends StatelessWidget {
               begin:  Alignment.centerLeft,
               end:    Alignment.centerRight,
               colors: [
-                Color(0xFF0119DD),
-                Color(0xFF0064D8),
-                Color(0xFF3697EB),
+                Color(0xFFFF6200),
+                Color(0xFFFF7F29),
+                Color(0xFFFF6200),
               ],
             ),
             borderRadius: BorderRadius.vertical(

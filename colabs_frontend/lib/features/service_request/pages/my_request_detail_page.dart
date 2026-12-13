@@ -227,7 +227,7 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
                           height: 40,
                           child:  const Icon(
                             Icons.location_pin,
-                            color: Color(0xFF1E41BC),
+                            color: Color(0xFFFF6200),
                             size:  40,
                           ),
                         ),
@@ -245,7 +245,7 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
                     alignment: Alignment(0, -0.3),
                     child: Icon(
                       Icons.location_pin,
-                      color: Color(0xFF1E41BC),
+                      color: Color(0xFFFF6200),
                       size:  48,
                     ),
                   ),
@@ -305,14 +305,14 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
                               children: [
                                 CircleAvatar(
                                   radius:           24,
-                                  backgroundColor:   const Color(0xFF1E41BC)
+                                  backgroundColor:   const Color(0xFFFF6200)
                                       .withValues(alpha: 0.1),
                                   backgroundImage:   colab.imageProfile != null
                                       ? NetworkImage(colab.imageProfile!)
                                       : null,
                                   child: colab.imageProfile == null
                                       ? const Icon(Icons.person,
-                                          color: Color(0xFF1E41BC), size: 24)
+                                          color: Color(0xFFFF6200), size: 24)
                                       : null,
                                 ),
                                 const SizedBox(width: AppSizes.paddingM),
@@ -331,7 +331,7 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
                                       Text(
                                         widget.request.occupation.name,
                                         style: const TextStyle(
-                                          color:    Color(0xFF1E41BC),
+                                          color:    Color(0xFFFF6200),
                                           fontSize: 13,
                                         ),
                                       ),
@@ -344,7 +344,7 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
                                     style: const TextStyle(
                                       fontSize:   15,
                                       fontWeight: FontWeight.bold,
-                                      color:      Color(0xFF1E41BC),
+                                      color:      Color(0xFFFF6200),
                                     ),
                                   ),
                               ],
@@ -488,7 +488,7 @@ class _DetailRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, color: const Color(0xFF1E41BC), size: 18),
+        Icon(icon, color: const Color(0xFFFF6200), size: 18),
         const SizedBox(width: AppSizes.paddingS),
         Expanded(
           child: Text(value, style: const TextStyle(fontSize: 13)),

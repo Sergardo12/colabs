@@ -22,17 +22,14 @@ class _WelcomePageState extends State<WelcomePage> {
     {
       'image':       'assets/images/slide_1.png',
       'title':       AppStrings.slide1Title,
-      'description': AppStrings.slide1Description,
     },
     {
-      'image':       'assets/images/slide_2.png',
+      'image':       'assets/images/slide_4.png',
       'title':       AppStrings.slide2Title,
-      'description': AppStrings.slide2Description,
     },
     {
       'image':       'assets/images/slide_3.png',
       'title':       AppStrings.slide3Title,
-      'description': AppStrings.slide3Description,
     },
   ];
 
@@ -120,16 +117,7 @@ class _WelcomePageState extends State<WelcomePage> {
                           height:     1.2,
                         ),
                       ),
-                      const SizedBox(height: AppSizes.paddingS),
-                      Text(
-                        _slides[_currentPage]['description']!,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color:    context.colors.white.withOpacity(0.85),
-                          fontSize: AppSizes.fontM,
-                          height:   1.5,
-                        ),
-                      ),
+                      
                     ],
                   ),
                 ),

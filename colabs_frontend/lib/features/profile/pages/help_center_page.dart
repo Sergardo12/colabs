@@ -117,10 +117,10 @@ class _HelpOption extends StatelessWidget {
               width:  48,
               height: 48,
               decoration: BoxDecoration(
-                color:        const Color(0xFF1E41BC).withOpacity(0.1),
+                color:        const Color(0xFFFF6200).withOpacity(0.1),
                 borderRadius: BorderRadius.circular(AppSizes.radiusM),
               ),
-              child: Icon(icon, color: const Color(0xFF1E41BC), size: 24),
+              child: Icon(icon, color: const Color(0xFFFF6200), size: 24),
             ),
             const SizedBox(width: AppSizes.paddingM),
             Expanded(

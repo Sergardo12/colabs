@@ -229,7 +229,7 @@ class _RequestMapPageState extends State<RequestMapPage> {
                         leading: const Icon(Icons.build_outlined, size: 20),
                         title: Text(o.name),
                         trailing: _selectedOccupation?.id == o.id
-                            ? const Icon(Icons.check, color: Color(0xFF1E41BC))
+                            ? const Icon(Icons.check, color: Color(0xFFFF6200))
                             : null,
                         onTap: () {
                           setState(() => _selectedOccupation = o);
@@ -363,7 +363,7 @@ class _RequestMapPageState extends State<RequestMapPage> {
                   alignment: const Alignment(0, -0.3),
                   child: Icon(
                     Icons.location_pin,
-                    color: Color(0xFF1E41BC),
+                    color: Color(0xFFFF6200),
                     size:  48,
                   ),
                 ),
@@ -380,7 +380,7 @@ class _RequestMapPageState extends State<RequestMapPage> {
                 backgroundColor: Colors.white,
                 child: const Icon(
                   Icons.my_location,
-                  color: Color(0xFF1E41BC),
+                  color: Color(0xFFFF6200),
                 ),
               ),
             ),

@@ -26,8 +26,8 @@ class AppPalette {
   final Color navBarBubble;
 
   static const AppPalette light = AppPalette(
-    primary: Color(0xFF1E41BC),
-    inputField: Color(0xFF017DB0),
+    primary: Color(0xFFFF6200),
+    inputField: Color(0xFFFF6200),
     white: Color(0xFFFFFFFF),
     textPrimary: Color(0xFF1A1A2E),
     textSecondary: Color(0xFF6B7280),
@@ -35,12 +35,12 @@ class AppPalette {
     surface: Color(0xFFFFFFFF),
     error: Color(0xFFE53935),
     navBarBackground: Color(0xFFE5E5E5),
-    navBarBubble: Color(0xFF3871FE),
+    navBarBubble: Color(0xFFFF6200),
   );
 
   static const AppPalette dark = AppPalette(
-    primary: Color(0xFF1E41BC),
-    inputField: Color(0xFF017DB0),
+    primary: Color(0xFFFF6200),
+    inputField: Color(0xFFFF6200),
     white: Color(0xFFFFFFFF),
     textPrimary: Color(0xFFFFFFFF),
     textSecondary: Color(0xFFB0B3B8),
@@ -48,7 +48,7 @@ class AppPalette {
     surface: Color(0xFF2A2A2A),
     error: Color(0xFFE53935),
     navBarBackground: Color(0xFF2E2E2E),
-    navBarBubble: Color(0xFF3871FE),
+    navBarBubble: Color(0xFFFF6200),
   );
 }
 
@@ -77,11 +77,11 @@ class AppChartColors {
   ];
 
   static const Color requested = Color(0xFFB026FF);
-  static const Color offered = Color(0xFF1E41BC);
+  static const Color offered = Color(0xFFFF6200);
   static const Color axis = Color.fromARGB(255, 255, 128, 0);
   static const Color gaugeProgress = Color.fromARGB(255, 255, 128, 0);
   static const Color gaugeTrack = Color.fromARGB(255, 255, 255, 255);
-  static const Color star = Color(0xFF2F80ED);
+  static const Color star = Color(0xFFFF6200);
 }
 
 class AppGradients {
@@ -90,6 +90,6 @@ class AppGradients {
   static const LinearGradient headerBlue = LinearGradient(
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
-    colors: <Color>[Color(0xFF0119DD), Color(0xFF0064D8), Color(0xFF3697EB)],
+    colors: <Color>[Color(0xFFFF6200), Color(0xFFFF7F29), Color(0xFFFF6200)],
   );
 }

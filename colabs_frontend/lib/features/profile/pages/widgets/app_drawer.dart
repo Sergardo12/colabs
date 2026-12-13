@@ -361,7 +361,7 @@ class _AppDrawerState extends State<AppDrawer> {
                     ListTile(
                       leading: const Icon(
                         Icons.help_outline,
-                        color: Color(0xFF1E41BC),
+                        color: Color(0xFFFF6200),
                       ),
                       title: const Text('Necesito ayuda'),
                       onTap: () {

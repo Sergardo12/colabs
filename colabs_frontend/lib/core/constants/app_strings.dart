@@ -2,14 +2,11 @@ class AppStrings {
   AppStrings._();
 
   // Welcome
-  static const String slide1Title       = 'Encuentra al experto que necesitas';
-  static const String slide1Description = 'Carpinteros, electricistas, gasfiteros y más, cerca de ti';
+  static const String slide1Title       = 'Convierte tu talento en oportunidades';
 
-  static const String slide2Title       = 'Servicios reales, personas reales';
-  static const String slide2Description = 'Revisa perfiles, trabajos anteriores y valoraciones antes de contratar';
+  static const String slide2Title       = 'Conecta con una comunidad diversa';
 
-  static const String slide3Title       = 'Rápido, simple y seguro';
-  static const String slide3Description = 'Solicita, coordina y confirma tu servicio en minutos';
+  static const String slide3Title       = 'Encuentra, conecta y resuelve';
 
   static const String welcomeRegister   = 'Registrarse';
   static const String welcomeLogin      = 'Iniciar sesión';

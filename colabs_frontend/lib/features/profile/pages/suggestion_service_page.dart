@@ -1,103 +1,273 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/constants/app_sizes.dart';
+import '../bloc/suggestion_service_bloc.dart';
+import '../bloc/suggestion_service_event.dart';
+import '../bloc/suggestion_service_state.dart';
 import '../data/support_repository.dart';
 
-class SuggestionServicePage extends StatefulWidget {
+class SuggestionServicePage extends StatelessWidget {
   const SuggestionServicePage({super.key});
 
   @override
-  State<SuggestionServicePage> createState() => _SuggestionServicePageState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (context) => SuggestionServiceBloc(
+        repository: context.read<SupportRepository>(),
+      )..add(const SuggestionServiceStarted()),
+      child: const _SuggestionServiceView(),
+    );
+  }
 }
 
-class _SuggestionServicePageState extends State<SuggestionServicePage> {
+class _SuggestionServiceView extends StatefulWidget {
+  const _SuggestionServiceView();
+
+  @override
+  State<_SuggestionServiceView> createState() => _SuggestionServiceViewState();
+}
+
+class _SuggestionServiceViewState extends State<_SuggestionServiceView>
+    with WidgetsBindingObserver {
   final _descCtrl = TextEditingController();
-  bool  _loading  = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _descCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _onSubmit() async {
-    if (_descCtrl.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Describe el servicio que buscas')),
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      context.read<SuggestionServiceBloc>().add(
+        const SuggestionServiceResumed(),
       );
+    }
+  }
+
+  void _submit() {
+    final description = _descCtrl.text.trim();
+    FocusScope.of(context).unfocus();
+
+    if (description.length < SuggestionServiceBloc.minDescriptionLength) {
+      _showSnackBar('Escribe al menos 3 caracteres');
       return;
     }
-    setState(() => _loading = true);
-    try {
-      await context.read<SupportRepository>().createSuggestion(
-        description: 'Servicio sugerido: ${_descCtrl.text.trim()}',
-      );
-      if (context.mounted) {
-        Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
+
+    context.read<SuggestionServiceBloc>().add(
+      SuggestionServiceSubmitted(description),
+    );
+  }
+
+  void _onStateChange(SuggestionServiceState state) {
+    if (state.status == SuggestionServiceStatus.sent) {
+      _descCtrl.clear();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
           const SnackBar(
-            content:         Text('¡Gracias por tu sugerencia! 🙏'),
+            content: Text('¡Gracias por tu sugerencia!'),
             backgroundColor: Color(0xFF4CAF50),
           ),
         );
-      }
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Error al enviar. Intenta de nuevo')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _loading = false);
+      return;
     }
+
+    if (state.status == SuggestionServiceStatus.failure &&
+        state.errorMessage != null) {
+      _showSnackBar(state.errorMessage!);
+    }
+  }
+
+  void _showSnackBar(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Servicio')),
-      body: Padding(
-        padding: const EdgeInsets.all(AppSizes.paddingL),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              '¿Qué servicio le gustaría encontrar?',
-              style: TextStyle(
-                fontSize:   18,
-                fontWeight: FontWeight.bold,
-              ),
+    return BlocListener<SuggestionServiceBloc, SuggestionServiceState>(
+      listenWhen: (previous, current) => previous.status != current.status,
+      listener: (context, state) => _onStateChange(state),
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Servicio')),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSizes.paddingL),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  '¿Qué servicio le gustaría encontrar?',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: AppSizes.paddingS),
+                const Text(
+                  'Cuéntanos qué servicio buscas y no encontraste en Colabs.',
+                  style: TextStyle(color: Color(0xFF6B7280)),
+                ),
+                const SizedBox(height: AppSizes.paddingXL),
+                TextField(
+                  controller: _descCtrl,
+                  minLines: 5,
+                  maxLines: 5,
+                  inputFormatters: [
+                    LengthLimitingTextInputFormatter(
+                      SuggestionServiceBloc.maxDescriptionLength,
+                    ),
+                  ],
+                  decoration: const InputDecoration(
+                    hintText: 'Ej: Servicio de fotografía para eventos...',
+                  ),
+                ),
+                const SizedBox(height: AppSizes.paddingS),
+                const Text(
+                  'Mínimo 3 caracteres y máximo 500.',
+                  style: TextStyle(
+                    color: Color(0xFF6B7280),
+                    fontSize: AppSizes.fontS,
+                  ),
+                ),
+                const SizedBox(height: AppSizes.paddingL),
+                BlocBuilder<SuggestionServiceBloc, SuggestionServiceState>(
+                  builder: (context, state) => _SubmitButton(
+                    state: state,
+                    onPressed: _submit,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: AppSizes.paddingS),
-            const Text(
-              'Cuéntanos qué servicio buscas y no encontraste en Colabs.',
-              style: TextStyle(color: Color(0xFF6B7280)),
-            ),
-            const SizedBox(height: AppSizes.paddingXL),
-            TextField(
-              controller: _descCtrl,
-              maxLines:   5,
-              decoration: const InputDecoration(
-                hintText: 'Ej: Servicio de fotografía para eventos...',
-              ),
-            ),
-            const SizedBox(height: AppSizes.paddingL),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: _loading ? null : _onSubmit,
-                child: _loading
-                    ? const SizedBox(
-                        width: 20, height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Text('Enviar sugerencia'),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
+}
+
+class _SubmitButton extends StatelessWidget {
+  final SuggestionServiceState state;
+  final VoidCallback onPressed;
+
+  const _SubmitButton({required this.state, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    final isBusy =
+        state.status == SuggestionServiceStatus.loading || state.isSending;
+    final isBlocked =
+        isBusy ||
+        state.status == SuggestionServiceStatus.sent ||
+        state.isCooldown;
+
+    return SizedBox(
+      width: double.infinity,
+      height: AppSizes.buttonHeight,
+      child: ElevatedButton(
+        onPressed: isBlocked ? null : onPressed,
+        style: ElevatedButton.styleFrom(
+          padding: EdgeInsets.zero,
+          backgroundColor: primary,
+          foregroundColor: Colors.white,
+          disabledBackgroundColor: state.isCooldown
+              ? primary.withValues(alpha: 0.35)
+              : primary,
+          disabledForegroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppSizes.radiusL),
+          ),
+        ),
+        child: isBusy
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : state.isCooldown
+                ? _CooldownContent(
+                    primary: primary,
+                    progress: state.cooldownProgress,
+                    label:
+                        'Enviar otra en ${_formatCooldown(state.remainingSeconds)}',
+                  )
+                : const Text('Enviar sugerencia'),
+      ),
+    );
+  }
+}
+
+class _CooldownContent extends StatelessWidget {
+  final Color primary;
+  final double progress;
+  final String label;
+
+  const _CooldownContent({
+    required this.primary,
+    required this.progress,
+    required this.label,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppSizes.radiusL),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FractionallySizedBox(
+              widthFactor: progress,
+              heightFactor: 1,
+              child: ColoredBox(color: primary),
+            ),
+          ),
+          Center(
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: AppSizes.fontM,
+                fontWeight: FontWeight.w600,
+                shadows: [
+                  Shadow(color: Colors.black54, blurRadius: 4),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _formatCooldown(int seconds) {
+  final safeSeconds = seconds < 0 ? 0 : seconds;
+  final hours = safeSeconds ~/ 3600;
+  final minutes = (safeSeconds % 3600) ~/ 60;
+  final remainingSeconds = safeSeconds % 60;
+
+  if (hours >= 1) {
+    return '${hours}h ${minutes.toString().padLeft(2, '0')}m';
+  }
+
+  return '${minutes.toString().padLeft(2, '0')}:'
+      '${remainingSeconds.toString().padLeft(2, '0')}';
 }

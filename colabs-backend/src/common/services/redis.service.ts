@@ -36,7 +36,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     const value = JSON.stringify({
       lat,
       lng,
-      occupationIds
+      occupationIds,
     });
     await this.client.setex(key, ttl, value);
   }
@@ -81,5 +81,29 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     const value = await this.client.get(`colab:${userId}`);
     if (!value) return null;
     return JSON.parse(value);
+  }
+
+  private suggestionCooldownKey(userId: string) {
+    return `service-suggestion:cooldown:${userId}`;
+  }
+
+  async acquireSuggestionCooldown(userId: string, ttlSeconds: number) {
+    const result = await this.client.set(
+      this.suggestionCooldownKey(userId),
+      '1',
+      'EX',
+      ttlSeconds,
+      'NX',
+    );
+    return result === 'OK';
+  }
+
+  async getSuggestionCooldownRemaining(userId: string): Promise<number> {
+    const ttl = await this.client.ttl(this.suggestionCooldownKey(userId));
+    return ttl > 0 ? ttl : 0;
+  }
+
+  async releaseSuggestionCooldown(userId: string) {
+    await this.client.del(this.suggestionCooldownKey(userId));
   }
 }

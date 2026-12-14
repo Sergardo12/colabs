@@ -20,6 +20,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let message = 'Error interno del servidor';
     let errors: string[] | null = null;
+    let remainingSeconds: number | undefined;
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
@@ -28,12 +29,20 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       if (typeof exceptionResponse === 'string') {
         message = exceptionResponse;
       } else if (typeof exceptionResponse === 'object') {
-        const resp = exceptionResponse as any;
-        message = resp.message ?? message;
+        const resp = exceptionResponse as Record<string, unknown>;
+        const respMessage = resp.message;
         // class-validator devuelve array de errores
-        if (Array.isArray(resp.message)) {
-          errors = resp.message;
+        if (typeof respMessage === 'string') {
+          message = respMessage;
+        } else if (Array.isArray(respMessage)) {
+          errors = respMessage.filter(
+            (item): item is string => typeof item === 'string',
+          );
           message = 'Error de validación';
+        }
+        const respRemaining = resp.remainingSeconds;
+        if (typeof respRemaining === 'number') {
+          remainingSeconds = respRemaining;
         }
       }
     } else if (exception instanceof Error) {
@@ -45,6 +54,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       statusCode: status,
       message,
       ...(errors && { errors }),
+      ...(remainingSeconds !== undefined && { remainingSeconds }),
       path: request.url,
       timestamp: new Date().toISOString(),
     };

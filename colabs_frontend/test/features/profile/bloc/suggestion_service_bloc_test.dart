@@ -137,4 +137,66 @@ void main() {
     expect(state.remainingSeconds, 42);
     expect(state.totalSeconds, SuggestionServiceBloc.defaultCooldownSeconds);
   });
+
+  test('errores de validación repetidos emiten un nuevo errorId', () async {
+    final repo = _FakeSupportRepository();
+    final bloc = SuggestionServiceBloc(repository: repo);
+    addTearDown(bloc.close);
+
+    final emitted = <SuggestionServiceState>[];
+    final sub = bloc.stream.listen(emitted.add);
+
+    bloc.add(const SuggestionServiceSubmitted('ab'));
+    await Future<void>.delayed(Duration.zero);
+    bloc.add(const SuggestionServiceSubmitted('ab'));
+    await Future<void>.delayed(Duration.zero);
+
+    await sub.cancel();
+
+    final failures = emitted
+        .where((s) => s.status == SuggestionServiceStatus.failure)
+        .toList();
+    expect(failures.length, 2);
+    expect(
+      failures[0].errorMessage,
+      SuggestionServiceBloc.invalidLengthMessage,
+    );
+    expect(
+      failures[1].errorMessage,
+      SuggestionServiceBloc.invalidLengthMessage,
+    );
+    expect(failures[1].errorId, greaterThan(failures[0].errorId));
+    expect(repo.lastDescription, isNull);
+  });
+
+  test('errores repetidos del servidor emiten un nuevo errorId', () async {
+    final repo = _FakeSupportRepository()..createError = Exception('boom');
+    final bloc = SuggestionServiceBloc(repository: repo);
+    addTearDown(bloc.close);
+
+    final emitted = <SuggestionServiceState>[];
+    final sub = bloc.stream.listen(emitted.add);
+
+    bloc.add(const SuggestionServiceSubmitted('Pintura'));
+    await Future<void>.delayed(Duration.zero);
+    bloc.add(const SuggestionServiceSubmitted('Pintura'));
+    await Future<void>.delayed(Duration.zero);
+
+    await sub.cancel();
+
+    final failures = emitted
+        .where((s) => s.status == SuggestionServiceStatus.failure)
+        .toList();
+    expect(failures.length, 2);
+    expect(
+      failures[0].errorMessage,
+      SuggestionServiceBloc.submitErrorMessage,
+    );
+    expect(
+      failures[1].errorMessage,
+      SuggestionServiceBloc.submitErrorMessage,
+    );
+    expect(failures[1].errorId, greaterThan(failures[0].errorId));
+    expect(repo.lastDescription, 'Pintura');
+  });
 }

@@ -36,6 +36,7 @@ class SuggestionServiceBloc
     SuggestionServiceStarted event,
     Emitter<SuggestionServiceState> emit,
   ) async {
+    _stopCooldown();
     emit(
       state.copyWith(
         status: SuggestionServiceStatus.loading,
@@ -71,6 +72,7 @@ class SuggestionServiceBloc
         state.copyWith(
           status: SuggestionServiceStatus.failure,
           errorMessage: invalidLengthMessage,
+          errorId: state.errorId + 1,
         ),
       );
       return;
@@ -108,6 +110,7 @@ class SuggestionServiceBloc
         state.copyWith(
           status: SuggestionServiceStatus.failure,
           errorMessage: submitErrorMessage,
+          errorId: state.errorId + 1,
         ),
       );
     }
@@ -122,7 +125,8 @@ class SuggestionServiceBloc
     final endsAt = _cooldownEndsAt;
     if (endsAt == null) return;
 
-    final remaining = endsAt.difference(DateTime.now()).inSeconds;
+    final remaining = (endsAt.difference(DateTime.now()).inMilliseconds / 1000)
+        .ceil();
     if (remaining <= 0) {
       _stopCooldown();
       emit(

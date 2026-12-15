@@ -97,7 +97,9 @@ class _SuggestionServiceViewState extends State<_SuggestionServiceView>
   @override
   Widget build(BuildContext context) {
     return BlocListener<SuggestionServiceBloc, SuggestionServiceState>(
-      listenWhen: (previous, current) => previous.status != current.status,
+      listenWhen: (previous, current) =>
+          previous.status != current.status ||
+          previous.errorId != current.errorId,
       listener: (context, state) => _onStateChange(state),
       child: Scaffold(
         appBar: AppBar(title: const Text('Servicio')),
@@ -239,16 +241,23 @@ class _CooldownContent extends StatelessWidget {
             ),
           ),
           Center(
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: AppSizes.fontM,
-                fontWeight: FontWeight.w600,
-                shadows: [
-                  Shadow(color: Colors.black54, blurRadius: 4),
-                ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSizes.paddingM),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: AppSizes.fontM,
+                    fontWeight: FontWeight.w600,
+                    shadows: [
+                      Shadow(color: Colors.black54, blurRadius: 4),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),

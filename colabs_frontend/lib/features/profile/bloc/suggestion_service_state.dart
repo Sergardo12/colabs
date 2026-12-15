@@ -16,6 +16,7 @@ class SuggestionServiceState extends Equatable {
   final int totalSeconds;
   final DateTime? cooldownEndsAt;
   final String? errorMessage;
+  final int errorId;
 
   const SuggestionServiceState({
     this.status = SuggestionServiceStatus.initial,
@@ -23,6 +24,7 @@ class SuggestionServiceState extends Equatable {
     this.totalSeconds = 86400,
     this.cooldownEndsAt,
     this.errorMessage,
+    this.errorId = 0,
   });
 
   bool get isCooldown =>
@@ -49,6 +51,7 @@ class SuggestionServiceState extends Equatable {
     bool clearCooldownEndsAt = false,
     String? errorMessage,
     bool clearError = false,
+    int? errorId,
   }) {
     return SuggestionServiceState(
       status: status ?? this.status,
@@ -58,6 +61,7 @@ class SuggestionServiceState extends Equatable {
           ? null
           : cooldownEndsAt ?? this.cooldownEndsAt,
       errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
+      errorId: errorId ?? this.errorId,
     );
   }
 
@@ -68,5 +72,6 @@ class SuggestionServiceState extends Equatable {
         totalSeconds,
         cooldownEndsAt,
         errorMessage,
+        errorId,
       ];
 }

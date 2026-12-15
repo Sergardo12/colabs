@@ -36,7 +36,7 @@ describe('SuggestionService', () => {
         (data) => data as Suggestion,
       ),
       save: jest.fn<Promise<Suggestion>, [Suggestion]>((data) =>
-        Promise.resolve({ id: 'suggestion-1', ...data }),
+        Promise.resolve({ ...data, id: 'suggestion-1' }),
       ),
       find: jest.fn().mockResolvedValue([]),
     };

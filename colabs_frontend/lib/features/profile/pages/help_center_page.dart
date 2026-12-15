@@ -25,17 +25,7 @@ class HelpCenterPage extends StatelessWidget {
             ),
             const SizedBox(height: AppSizes.paddingL),
 
-            // Opción 1 — Servicio solicitado
-            _HelpOption(
-              icon:        Icons.assignment_outlined,
-              title:       'Servicio solicitado',
-              description: 'No envía mis solicitudes, no cambia de estado mis solicitudes, etc.',
-              onTap: () => Navigator.pushNamed(
-                context, AppRouter.supportRequest),
-            ),
-            const SizedBox(height: AppSizes.paddingM),
-
-            // Opción 2 — Reportar colaborador
+            // Opción 1 — Reportar colaborador
             _HelpOption(
               icon:        Icons.flag_outlined,
               title:       'Reportar a un colaborador',
@@ -45,7 +35,7 @@ class HelpCenterPage extends StatelessWidget {
             ),
             const SizedBox(height: AppSizes.paddingM),
 
-            // Opción 3 — Servicio (sugerencia)
+            // Opción 2 — Servicio (sugerencia)
             _HelpOption(
               icon:        Icons.build_outlined,
               title:       'Servicio',

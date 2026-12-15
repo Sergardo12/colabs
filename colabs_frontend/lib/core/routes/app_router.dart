@@ -23,7 +23,6 @@ import '../../features/notifications/pages/notifications_page.dart';
 import '../../features/notifications/models/notification_model.dart';
 import '../../features/service_request/pages/service_request_detail_page.dart';
 import '../../features/profile/pages/help_center_page.dart';
-import '../../features/profile/pages/support_request_page.dart';
 import '../../features/profile/pages/report_colab_page.dart';
 import '../../features/profile/pages/suggestion_service_page.dart';
 import '../../features/profile/pages/contact_us_page.dart';
@@ -54,7 +53,6 @@ class AppRouter {
   static const String serviceRequestDetail = '/service-request-detail';
   static const String myRequestDetail      = '/my-request-detail';
   static const String helpCenter       = '/help-center';
-  static const String supportRequest   = '/support-request';
   static const String reportColab      = '/report-colab';
   static const String suggestionService = '/suggestion-service';
   static const String contactUs        = '/contact-us';
@@ -125,8 +123,6 @@ class AppRouter {
         return MaterialPageRoute(builder: (_) => const MyRequestsPage());
       case helpCenter:
         return MaterialPageRoute(builder: (_) => const HelpCenterPage());
-      case supportRequest:
-        return MaterialPageRoute(builder: (_) => const SupportRequestPage());
       case reportColab:
         return MaterialPageRoute(builder: (_) => const ReportColabPage());
       case suggestionService:

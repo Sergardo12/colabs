@@ -8,9 +8,9 @@ class ProfileHeader extends StatelessWidget {
 
   const ProfileHeader({super.key, required this.profile});
 
-  static const bool showVerifiedBadge = false;
-  static const bool showCertifiedBadge = false;
-  static const bool showProPlanBadge = false;
+  static const bool showVerifiedBadge = true;
+  static const bool showCertifiedBadge = true;
+  static const bool showProPlanBadge = true;
 
   @override
   Widget build(BuildContext context) {

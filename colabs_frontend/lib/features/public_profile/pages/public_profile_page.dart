@@ -4,6 +4,8 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../home/models/post_model.dart';
 import '../../home/pages/widgets/post_card.dart';
+import '../../profile/bloc/profile_bloc.dart';
+import '../../profile/bloc/profile_state.dart';
 import '../bloc/public_profile_bloc.dart';
 import '../bloc/public_profile_event.dart';
 import '../bloc/public_profile_state.dart';
@@ -34,6 +36,12 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+    final profileState = context.watch<ProfileBloc>().state;
+    final currentUserId =
+        profileState is ProfileSuccess ? profileState.user.id : null;
+    final isOwnProfile =
+        currentUserId != null && currentUserId == widget.userId;
+
     return Scaffold(
       backgroundColor: context.colors.background,
       body: BlocBuilder<PublicProfileBloc, PublicProfileState>(
@@ -102,7 +110,7 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                   SliverToBoxAdapter(
                     child: AnimatedSwitcher(
                       duration: const Duration(milliseconds: 200),
-                      child: _buildTabContent(state),
+                      child: _buildTabContent(state, isOwnProfile),
                     ),
                   ),
                 ],
@@ -116,7 +124,7 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
     );
   }
 
-  Widget _buildTabContent(PublicProfileSuccess state) {
+  Widget _buildTabContent(PublicProfileSuccess state, bool isOwnProfile) {
     if (_selectedTab == 0 || _selectedTab == 2) {
       final posts = _selectedTab == 2
           ? (List<PostModel>.from(state.posts)
@@ -129,34 +137,35 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
         key: ValueKey('posts-$_selectedTab'),
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-              if (showPortfolioHeader)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSizes.paddingL,
-                    AppSizes.paddingL,
-                    AppSizes.paddingL,
-                    AppSizes.paddingS,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Portafolio Reciente',
-                          style: TextStyle(
-                            color: context.colors.textPrimary,
-                            fontSize: AppSizes.fontXL,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+          if (showPortfolioHeader)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSizes.paddingL,
+                AppSizes.paddingL,
+                AppSizes.paddingL,
+                AppSizes.paddingS,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Portafolio Reciente',
+                      style: TextStyle(
+                        color: context.colors.textPrimary,
+                        fontSize: AppSizes.fontXL,
+                        fontWeight: FontWeight.w700,
                       ),
-                      _UploadNewWorkButton(
-                        onPressed: () {
-                          // TODO: reutilizar la navegación/acción existente de "Crear Post"
-                        },
-                      ),
-                    ],
+                    ),
                   ),
-                ),
+                  if (isOwnProfile)
+                    _UploadNewWorkButton(
+                      onPressed: () {
+                        // TODO: reutilizar la navegación/acción existente de "Crear Post"
+                      },
+                    ),
+                ],
+              ),
+            ),
           if (posts.isEmpty)
             const SizedBox(
               width: double.infinity,

@@ -9,11 +9,9 @@ import '../bloc/public_profile_event.dart';
 import '../bloc/public_profile_state.dart';
 import 'widgets/empty_state.dart';
 import 'widgets/profile_header.dart';
-import 'widgets/profile_stats_selector.dart';
+import 'widgets/profile_stats_card.dart';
 import 'widgets/review_card.dart';
 
-/// Perfil público de un colaborador con selector de secciones
-/// (POST | CALIFICACIÓN | LIKES) en una sola pantalla.
 class PublicProfilePage extends StatefulWidget {
   final String userId;
 
@@ -24,7 +22,6 @@ class PublicProfilePage extends StatefulWidget {
 }
 
 class _PublicProfilePageState extends State<PublicProfilePage> {
-  /// 0 = POST, 1 = CALIFICACIÓN, 2 = LIKES
   int _selectedTab = 0;
 
   @override
@@ -49,54 +46,67 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
 
           if (state is PublicProfileError) {
             return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.error_outline,
-                    color: context.colors.error,
-                    size:  48,
-                  ),
-                  const SizedBox(height: AppSizes.paddingM),
-                  Text(
-                    state.message,
-                    style: TextStyle(
-                      color: context.colors.textSecondary,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSizes.paddingL),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.error_outline,
+                      color: context.colors.error,
+                      size: 48,
                     ),
-                  ),
-                  const SizedBox(height: AppSizes.paddingM),
-                  ElevatedButton(
-                    onPressed: () => context
-                        .read<PublicProfileBloc>()
-                        .add(PublicProfileLoadRequested(userId: widget.userId)),
-                    child: const Text('Reintentar'),
-                  ),
-                ],
+                    const SizedBox(height: AppSizes.paddingM),
+                    Text(
+                      state.message,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: context.colors.textSecondary),
+                    ),
+                    const SizedBox(height: AppSizes.paddingM),
+                    ElevatedButton(
+                      onPressed: () => context.read<PublicProfileBloc>().add(
+                            PublicProfileLoadRequested(userId: widget.userId),
+                          ),
+                      child: const Text('Reintentar'),
+                    ),
+                  ],
+                ),
               ),
             );
           }
 
           if (state is PublicProfileSuccess) {
-            return CustomScrollView(
-              slivers: [
-                SliverToBoxAdapter(
-                  child: ProfileHeader(profile: state.profile),
-                ),
-                SliverToBoxAdapter(
-                  child: ProfileStatsSelector(
-                    stats:         state.stats,
-                    selectedIndex: _selectedTab,
-                    onSelected:    (index) =>
-                        setState(() => _selectedTab = index),
+            return RefreshIndicator(
+              color: context.colors.primary,
+              onRefresh: () async {
+                context
+                    .read<PublicProfileBloc>()
+                    .add(PublicProfileLoadRequested(userId: widget.userId));
+              },
+              child: CustomScrollView(
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: ProfileHeader(profile: state.profile),
                   ),
-                ),
-                SliverToBoxAdapter(
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 250),
-                    child: _buildTabContent(state),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: AppSizes.paddingL),
+                      child: ProfileStatsCard(
+                        stats: state.stats,
+                        selectedIndex: _selectedTab,
+                        onSelected: (index) =>
+                            setState(() => _selectedTab = index),
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                  SliverToBoxAdapter(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      child: _buildTabContent(state),
+                    ),
+                  ),
+                ],
+              ),
             );
           }
 
@@ -107,50 +117,115 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
   }
 
   Widget _buildTabContent(PublicProfileSuccess state) {
-    // POST (0) y LIKES (2) muestran las publicaciones del colaborador
     if (_selectedTab == 0 || _selectedTab == 2) {
-      // Tab LIKES (2): ordenar por cantidad de likes descendente
       final posts = _selectedTab == 2
           ? (List<PostModel>.from(state.posts)
               ..sort((a, b) => b.likesCount.compareTo(a.likesCount)))
           : state.posts;
 
-      return ListView(
+      final showPortfolioHeader = _selectedTab == 0;
+
+      return Column(
         key: ValueKey('posts-$_selectedTab'),
-        shrinkWrap:     true,
-        physics:        const NeverScrollableScrollPhysics(),
-        padding:        const EdgeInsets.only(
-          top:    AppSizes.paddingS,
-          bottom: AppSizes.paddingXL,
-        ),
-        children: posts.isEmpty
-            ? const [
-                EmptyState(
-                  icon:        Icons.post_add,
-                  title:       'No hay publicaciones',
-                  buttonLabel: 'Crear Post',
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+              if (showPortfolioHeader)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSizes.paddingL,
+                    AppSizes.paddingL,
+                    AppSizes.paddingL,
+                    AppSizes.paddingS,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Portafolio Reciente',
+                          style: TextStyle(
+                            color: context.colors.textPrimary,
+                            fontSize: AppSizes.fontXL,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      _UploadNewWorkButton(
+                        onPressed: () {
+                          // TODO: reutilizar la navegación/acción existente de "Crear Post"
+                        },
+                      ),
+                    ],
+                  ),
                 ),
-              ]
-            : posts.map((post) => PostCard(post: post)).toList(),
+          if (posts.isEmpty)
+            const SizedBox(
+              width: double.infinity,
+              child: EmptyState(
+                icon: Icons.post_add,
+                title: 'No hay publicaciones',
+              ),
+            )
+          else
+            ListView(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: const EdgeInsets.only(
+                top: AppSizes.paddingS,
+                bottom: AppSizes.paddingXL,
+              ),
+              children: posts.map((post) => PostCard(post: post)).toList(),
+            ),
+        ],
       );
     }
 
     return ListView(
-      key:         const ValueKey('reviews'),
-      shrinkWrap:  true,
-      physics:     const NeverScrollableScrollPhysics(),
-      padding:     const EdgeInsets.only(
-        top:    AppSizes.paddingS,
+      key: const ValueKey('reviews'),
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(
+        top: AppSizes.paddingL,
         bottom: AppSizes.paddingXL,
       ),
       children: state.reviews.isEmpty
           ? const [
               EmptyState(
-                icon:  Icons.rate_review_outlined,
+                icon: Icons.rate_review_outlined,
                 title: 'No hay reseñas',
               ),
             ]
           : state.reviews.map((review) => ReviewCard(review: review)).toList(),
+    );
+  }
+}
+
+class _UploadNewWorkButton extends StatelessWidget {
+  final VoidCallback onPressed;
+
+  const _UploadNewWorkButton({required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return ElevatedButton(
+      onPressed: onPressed,
+      style: ElevatedButton.styleFrom(
+        backgroundColor: context.colors.primary,
+        foregroundColor: context.colors.white,
+        elevation: 0,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(999),
+        ),
+      ),
+      child: const Text(
+        'Subir nuevo trabajo',
+        style: TextStyle(
+          fontSize: AppSizes.fontS,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 }

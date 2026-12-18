@@ -195,6 +195,12 @@ class _HomeShellState extends State<HomeShell> {
                 }
                 setState(() => _currentIndex = index);
 
+                if (index == 3) {
+                  context.read<ServiceRequestBloc>().add(
+                    const MyRequestsLoadRequested(),
+                  );
+                }
+
                 if (index == 4 && !isColab) {
                   context.read<FavoritesBloc>().add(
                     const FavoritesLoadRequested(),

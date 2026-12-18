@@ -64,6 +64,11 @@ class AppSizes {
   static const double serviceHistoryImageSize = 64.0;
   static const double serviceHistoryStateIconSize = 48.0;
 
+  // Cotizaciones en solicitudes
+  static const double proposalActionSize = 36.0;
+  static const double proposalCardMinHeight = 72.0;
+  static const double proposalCardMaxHeight = 88.0;
+
   static double chartLeftInsetForMax(int yAxisMax) {
     final extraDigits = (yAxisMax.toString().length - 3).clamp(0, 3);
     return chartLeftInset + extraDigits * chartDigitWidth;

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
@@ -10,12 +10,13 @@ import '../../chat/models/conversation_model.dart';
 import '../bloc/service_request_bloc.dart';
 import '../bloc/service_request_event.dart';
 import '../bloc/service_request_state.dart';
+import '../models/proposal_model.dart';
 import '../models/request_status_filter.dart';
 import '../models/service_request_model.dart';
 import 'widgets/cancel_service_dialog.dart';
-import 'widgets/proposals_dialog.dart';
 import 'widgets/rating_bottom_sheet.dart';
 import 'widgets/reload_service_dialog.dart';
+import 'widgets/request_quotes_card.dart';
 import 'widgets/request_status_filter_bar.dart';
 
 class MyRequestsPage extends StatefulWidget {
@@ -43,40 +44,82 @@ class _MyRequestsPageState extends State<MyRequestsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocListener<ServiceRequestBloc, ServiceRequestState>(
-      listenWhen: (previous, current) =>
-          current is CancelServiceRequestSuccess ||
-          current is CancelServiceRequestError ||
-          current is ReloadServiceRequestSuccess ||
-          current is ReloadServiceRequestError,
-      listener: (context, state) {
-        final messenger = ScaffoldMessenger.of(context);
-        if (state is CancelServiceRequestSuccess) {
-          setState(() => _selectedFilter = RequestStatusFilter.cancelled);
-          messenger
-            ..hideCurrentSnackBar()
-            ..showSnackBar(const SnackBar(content: Text('Servicio cancelado')));
-        } else if (state is CancelServiceRequestError) {
-          messenger
-            ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(content: Text(state.message)));
-        } else if (state is ReloadServiceRequestSuccess) {
-          setState(() {
-            _selectedFilter = RequestStatusFilter.pending;
-            _reloadInProgress = false;
-          });
-          messenger
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              const SnackBar(content: Text('Servicio vuelto a abrir')),
-            );
-        } else if (state is ReloadServiceRequestError) {
-          setState(() => _reloadInProgress = false);
-          messenger
-            ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(content: Text(state.message)));
-        }
-      },
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<ServiceRequestBloc, ServiceRequestState>(
+          listenWhen: (previous, current) =>
+              current is CancelServiceRequestSuccess ||
+              current is CancelServiceRequestError ||
+              current is ReloadServiceRequestSuccess ||
+              current is ReloadServiceRequestError,
+          listener: (context, state) {
+            final messenger = ScaffoldMessenger.of(context);
+            if (state is CancelServiceRequestSuccess) {
+              setState(() => _selectedFilter = RequestStatusFilter.cancelled);
+              messenger
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  const SnackBar(content: Text('Servicio cancelado')),
+                );
+            } else if (state is CancelServiceRequestError) {
+              messenger
+                ..hideCurrentSnackBar()
+                ..showSnackBar(SnackBar(content: Text(state.message)));
+            } else if (state is ReloadServiceRequestSuccess) {
+              setState(() {
+                _selectedFilter = RequestStatusFilter.pending;
+                _reloadInProgress = false;
+              });
+              messenger
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  const SnackBar(content: Text('Servicio vuelto a abrir')),
+                );
+            } else if (state is ReloadServiceRequestError) {
+              setState(() => _reloadInProgress = false);
+              messenger
+                ..hideCurrentSnackBar()
+                ..showSnackBar(SnackBar(content: Text(state.message)));
+            }
+          },
+        ),
+        BlocListener<ServiceRequestBloc, ServiceRequestState>(
+          listenWhen: (previous, current) {
+            if (current is! ServiceRequestSuccess) return false;
+            if (previous is! ServiceRequestSuccess) {
+              return current.actionError != null;
+            }
+            return current.actionErrorNonce != previous.actionErrorNonce &&
+                current.actionError != null;
+          },
+          listener: (context, state) {
+            if (state is! ServiceRequestSuccess || state.actionError == null) {
+              return;
+            }
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(state.actionError!),
+                  backgroundColor: context.colors.error,
+                ),
+              );
+          },
+        ),
+        BlocListener<ServiceRequestBloc, ServiceRequestState>(
+          listenWhen: (previous, current) {
+            if (current is! ServiceRequestSuccess) return false;
+            if (previous is! ServiceRequestSuccess) {
+              return current.acceptedRequestId != null;
+            }
+            return current.acceptedNonce != previous.acceptedNonce &&
+                current.acceptedRequestId != null;
+          },
+          listener: (context, state) {
+            context.read<ChatBloc>().add(const ConversationsLoadRequested());
+          },
+        ),
+      ],
       child: Scaffold(
         backgroundColor: context.colors.background,
         appBar: AppBar(
@@ -189,83 +232,88 @@ class _MyRequestsPageState extends State<MyRequestsPage> {
                               ? chatState.conversations
                               : <ConversationModel>[];
 
-                          return ListView.separated(
-                            padding: EdgeInsets.fromLTRB(
-                              AppSizes.paddingL,
-                              AppSizes.paddingL,
-                              AppSizes.paddingL,
-                              widget.bottomContentPadding,
-                            ),
-                            itemCount: filteredRequests.length,
-                            separatorBuilder: (_, __) =>
-                                const SizedBox(height: AppSizes.paddingM),
-                            itemBuilder: (context, index) {
-                              final request = filteredRequests[index];
-                              return _ServiceRequestCard(
-                                request: request,
-                                conversation: _findConversation(
-                                  conversations,
-                                  request.id,
-                                ),
-                                rated: state.ratedIds.contains(request.id),
-                                onChatTap: (conv) => Navigator.pushNamed(
-                                  context,
-                                  AppRouter.chat,
-                                  arguments: {
-                                    'conversation': conv,
-                                    'post': null,
-                                  },
-                                ),
-                                onQuotesTap:
-                                    request.status == 'pending' &&
-                                        (request.proposalsCount ?? 0) > 0
-                                    ? () =>
-                                          showProposalsDialog(context, request)
-                                    : null,
-                                onCancelTap:
-                                    request.status == 'pending' ||
-                                        request.status == 'accepted'
-                                    ? () async {
-                                        final confirmed =
-                                            await showCancelServiceDialog(
-                                              context,
-                                            );
-                                        if (confirmed && context.mounted) {
-                                          context
-                                              .read<ServiceRequestBloc>()
-                                              .add(
-                                                CancelServiceRequestRequested(
-                                                  serviceRequestId: request.id,
-                                                ),
-                                              );
-                                        }
-                                      }
-                                    : null,
-                                onReloadTap:
-                                    request.status == 'cancelled' &&
-                                        !request.hasBeenReopened &&
-                                        !_reloadInProgress
-                                    ? () async {
-                                        final confirmed =
-                                            await showReloadServiceDialog(
-                                              context,
-                                            );
-                                        if (confirmed && context.mounted) {
-                                          setState(
-                                            () => _reloadInProgress = true,
-                                          );
-                                          context
-                                              .read<ServiceRequestBloc>()
-                                              .add(
-                                                ReloadServiceRequestRequested(
-                                                  serviceRequestId: request.id,
-                                                ),
-                                              );
-                                        }
-                                      }
-                                    : null,
+                          return RefreshIndicator(
+                            color: context.colors.primary,
+                            onRefresh: () async {
+                              context.read<ServiceRequestBloc>().add(
+                                const MyRequestsLoadRequested(),
                               );
                             },
+                            child: ListView.separated(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: EdgeInsets.fromLTRB(
+                                AppSizes.paddingL,
+                                AppSizes.paddingL,
+                                AppSizes.paddingL,
+                                widget.bottomContentPadding,
+                              ),
+                              itemCount: filteredRequests.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: AppSizes.paddingM),
+                              itemBuilder: (context, index) {
+                                final request = filteredRequests[index];
+                                if (request.status == 'pending') {
+                                  final proposals =
+                                      state.proposalsByRequest[request.id] ??
+                                          const <ProposalModel>[];
+                                  return RequestQuotesCard(
+                                    description: request.description,
+                                    createdAt: request.createdAt,
+                                    direction: request.direction,
+                                    quotesCount: request.proposalsCount ?? proposals.length,
+                                    proposals: proposals,
+                                    isLoading: state.loadingProposalRequestIds
+                                        .contains(request.id),
+                                    error: state.proposalErrorsByRequest[request.id],
+                                    processingProposalId: state.processingProposalId,
+                                    onHeaderTap: () => Navigator.pushNamed(
+                                      context,
+                                      AppRouter.myRequestDetail,
+                                      arguments: request,
+                                    ),
+                                    onCancelTap: () => _onCancelTap(request.id),
+                                    onRetry: () => context
+                                        .read<ServiceRequestBloc>()
+                                        .add(
+                                          ProposalsLoadRequested(requestId: request.id),
+                                        ),
+                                    onProfileTap: (proposal) => _openProfile(
+                                      context,
+                                      proposal.colab.userId,
+                                    ),
+                                    onAccept: (proposal) =>
+                                        _onAcceptProposal(context, proposal),
+                                    onReject: (proposal) =>
+                                        _onRejectProposal(context, proposal),
+                                  );
+                                }
+
+                                return _ServiceRequestCard(
+                                  request: request,
+                                  conversation: _findConversation(
+                                    conversations,
+                                    request.id,
+                                  ),
+                                  rated: state.ratedIds.contains(request.id),
+                                  onChatTap: (conv) => Navigator.pushNamed(
+                                    context,
+                                    AppRouter.chat,
+                                    arguments: {
+                                      'conversation': conv,
+                                      'post': null,
+                                    },
+                                  ),
+                                  onCancelTap: request.status == 'accepted'
+                                      ? () => _onCancelTap(request.id)
+                                      : null,
+                                  onReloadTap: request.status == 'cancelled' &&
+                                          !request.hasBeenReopened &&
+                                          !_reloadInProgress
+                                      ? () => _onReloadTap(request.id)
+                                      : null,
+                                );
+                              },
+                            ),
                           );
                         },
                       );
@@ -282,6 +330,48 @@ class _MyRequestsPageState extends State<MyRequestsPage> {
     );
   }
 
+  Future<void> _onCancelTap(String requestId) async {
+    final confirmed = await showCancelServiceDialog(context);
+    if (confirmed && mounted) {
+      context.read<ServiceRequestBloc>().add(
+        CancelServiceRequestRequested(serviceRequestId: requestId),
+      );
+    }
+  }
+
+  Future<void> _onReloadTap(String requestId) async {
+    final confirmed = await showReloadServiceDialog(context);
+    if (confirmed && mounted) {
+      setState(() => _reloadInProgress = true);
+      context.read<ServiceRequestBloc>().add(
+        ReloadServiceRequestRequested(serviceRequestId: requestId),
+      );
+    }
+  }
+
+  void _onAcceptProposal(BuildContext context, ProposalModel proposal) {
+    context.read<ServiceRequestBloc>().add(
+      ProposalAcceptRequested(
+        proposalId: proposal.id,
+        requestId: proposal.serviceRequestId,
+      ),
+    );
+  }
+
+  void _onRejectProposal(BuildContext context, ProposalModel proposal) {
+    context.read<ServiceRequestBloc>().add(
+      ProposalRejectRequested(
+        proposalId: proposal.id,
+        requestId: proposal.serviceRequestId,
+      ),
+    );
+  }
+
+  void _openProfile(BuildContext context, String? userId) {
+    if (userId == null || userId.isEmpty) return;
+    Navigator.pushNamed(context, AppRouter.publicProfile, arguments: userId);
+  }
+
   ConversationModel? _findConversation(
     List<ConversationModel> conversations,
     String serviceRequestId,
@@ -295,24 +385,18 @@ class _MyRequestsPageState extends State<MyRequestsPage> {
     }
   }
 }
-
 class _ServiceRequestCard extends StatelessWidget {
   final ServiceRequestModel request;
   final ConversationModel? conversation;
   final void Function(ConversationModel) onChatTap;
-  final VoidCallback? onQuotesTap;
   final VoidCallback? onCancelTap;
   final VoidCallback? onReloadTap;
-
-  /// true si el demandante ya calificó este servicio completado
-  /// (si es true no se muestra el ícono de calificación).
   final bool rated;
 
   const _ServiceRequestCard({
     required this.request,
     required this.conversation,
     required this.onChatTap,
-    this.onQuotesTap,
     this.onCancelTap,
     this.onReloadTap,
     this.rated = false,
@@ -321,13 +405,11 @@ class _ServiceRequestCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      onTap:
-          onQuotesTap ??
-          () => Navigator.pushNamed(
-            context,
-            AppRouter.myRequestDetail,
-            arguments: request,
-          ),
+      onTap: () => Navigator.pushNamed(
+        context,
+        AppRouter.myRequestDetail,
+        arguments: request,
+      ),
       borderRadius: BorderRadius.circular(AppSizes.radiusM),
       child: Container(
         padding: const EdgeInsets.all(AppSizes.paddingL),
@@ -336,7 +418,7 @@ class _ServiceRequestCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppSizes.radiusM),
           boxShadow: [
             BoxShadow(
-              color: context.colors.textSecondary.withOpacity(0.08),
+              color: context.colors.textSecondary.withValues(alpha: 0.08),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -376,7 +458,6 @@ class _ServiceRequestCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppSizes.paddingS),
-
             Row(
               children: [
                 Icon(
@@ -399,7 +480,6 @@ class _ServiceRequestCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppSizes.paddingXS),
-
             Text(
               request.description,
               style: TextStyle(
@@ -410,7 +490,6 @@ class _ServiceRequestCard extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
             const SizedBox(height: AppSizes.paddingM),
-
             Row(
               children: [
                 Icon(
@@ -427,11 +506,6 @@ class _ServiceRequestCard extends StatelessWidget {
                   ),
                 ),
                 const Spacer(),
-
-                // Cancelado: botón Reload para volver a abrir el servicio.
-                // Completada sin calificar: estrella que abre el BottomSheet
-                // de calificación. Canal de chat cerrado en completadas.
-                // Completada ya calificada: sin ícono (estado reactivo vía BLoC).
                 if (request.status == 'cancelled') ...[
                   if (onReloadTap != null)
                     GestureDetector(
@@ -439,7 +513,7 @@ class _ServiceRequestCard extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.all(AppSizes.paddingS),
                         decoration: BoxDecoration(
-                          color: context.colors.primary.withOpacity(0.1),
+                          color: context.colors.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(AppSizes.radiusS),
                         ),
                         child: Icon(
@@ -474,7 +548,7 @@ class _ServiceRequestCard extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.all(AppSizes.paddingS),
                         decoration: BoxDecoration(
-                          color: context.colors.primary.withOpacity(0.1),
+                          color: context.colors.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(AppSizes.radiusS),
                         ),
                         child: Icon(
@@ -494,7 +568,7 @@ class _ServiceRequestCard extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.all(AppSizes.paddingS),
                         decoration: BoxDecoration(
-                          color: context.colors.error.withOpacity(0.1),
+                          color: context.colors.error.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(AppSizes.radiusS),
                         ),
                         child: Icon(
@@ -535,7 +609,7 @@ class _StatusBadge extends StatelessWidget {
         vertical: AppSizes.paddingXS,
       ),
       decoration: BoxDecoration(
-        color: _statusColor(context).withOpacity(0.15),
+        color: _statusColor(context).withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(AppSizes.radiusXL),
       ),
       child: Text(
@@ -597,7 +671,7 @@ class _ProposalsBadge extends StatelessWidget {
         vertical: AppSizes.paddingXS,
       ),
       decoration: BoxDecoration(
-        color: context.colors.primary.withOpacity(0.1),
+        color: context.colors.primary.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(AppSizes.radiusXL),
       ),
       child: Row(
@@ -636,7 +710,7 @@ class _PriceBadge extends StatelessWidget {
         vertical: AppSizes.paddingXS,
       ),
       decoration: BoxDecoration(
-        color: context.colors.primary.withOpacity(0.15),
+        color: context.colors.primary.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(AppSizes.radiusXL),
       ),
       child: Row(

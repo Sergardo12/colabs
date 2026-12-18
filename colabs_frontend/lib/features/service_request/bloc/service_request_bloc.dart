@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../data/service_request_repository.dart';
+import '../models/proposal_model.dart';
 import '../models/service_request_model.dart';
 import 'service_request_event.dart';
 import 'service_request_state.dart';
@@ -10,6 +11,7 @@ class ServiceRequestBloc
   final ServiceRequestRepository _repository;
   List<ServiceRequestModel> _nearbyRequestsCache = const [];
   final Set<String> _pendingRejectedIds = {};
+  int _myRequestsGeneration = 0;
 
   ServiceRequestBloc({required ServiceRequestRepository repository})
     : _repository = repository,
@@ -34,18 +36,96 @@ class ServiceRequestBloc
     MyRequestsLoadRequested event,
     Emitter<ServiceRequestState> emit,
   ) async {
-    emit(ServiceRequestLoading());
+    final generation = ++_myRequestsGeneration;
+    final previous = state is ServiceRequestSuccess
+        ? state as ServiceRequestSuccess
+        : null;
+    final hasData = previous != null && previous.requests.isNotEmpty;
+    if (!hasData) {
+      emit(ServiceRequestLoading());
+    }
     try {
       final requests = await _repository.getMyRequests();
-      // Ids ya calificados: si falla no debe romper la carga de la lista.
-      var ratedIds = <String>{};
+      if (generation != _myRequestsGeneration) return;
+      var ratedIds = previous?.ratedIds ?? <String>{};
       try {
         ratedIds = await _repository.getRatedRequestIds();
       } catch (_) {
-        ratedIds = <String>{};
+        ratedIds = previous?.ratedIds ?? <String>{};
       }
-      emit(ServiceRequestSuccess(requests: requests, ratedIds: ratedIds));
+      if (generation != _myRequestsGeneration) return;
+
+      final pendingIds = requests
+          .where((r) => r.status == 'pending' && (r.proposalsCount ?? 0) > 0)
+          .map((r) => r.id)
+          .toSet();
+      final base = previous ??
+          const ServiceRequestSuccess(requests: [], ratedIds: {});
+      final baseProposalsByRequest = Map<String, List<ProposalModel>>.from(
+        base.proposalsByRequest,
+      )..removeWhere((key, _) => !pendingIds.contains(key));
+      final baseProposalErrors = Map<String, String>.from(
+        base.proposalErrorsByRequest,
+      )..removeWhere((key, _) => !pendingIds.contains(key));
+      final loadingIds = <String>{...pendingIds};
+
+      emit(
+        base.copyWith(
+          requests: requests,
+          ratedIds: ratedIds,
+          proposalsByRequest: baseProposalsByRequest,
+          loadingProposalRequestIds: loadingIds,
+          proposalErrorsByRequest: baseProposalErrors,
+          actionError: null,
+        ),
+      );
+
+      await Future.wait(
+        pendingIds.map((requestId) async {
+          try {
+            final proposals = await _repository.getProposals(requestId);
+            if (generation != _myRequestsGeneration) return;
+            final current = state;
+            if (current is! ServiceRequestSuccess) return;
+            final nextMap = Map<String, List<ProposalModel>>.from(
+              current.proposalsByRequest,
+            )..[requestId] = proposals;
+            final nextLoading = Set<String>.from(current.loadingProposalRequestIds)
+              ..remove(requestId);
+            final nextErrors = Map<String, String>.from(
+              current.proposalErrorsByRequest,
+            )..remove(requestId);
+            emit(
+              current.copyWith(
+                proposalsByRequest: nextMap,
+                loadingProposalRequestIds: nextLoading,
+                proposalErrorsByRequest: nextErrors,
+              ),
+            );
+          } catch (_) {
+            if (generation != _myRequestsGeneration) return;
+            final current = state;
+            if (current is! ServiceRequestSuccess) return;
+            final nextLoading = Set<String>.from(current.loadingProposalRequestIds)
+              ..remove(requestId);
+            final nextErrors = Map<String, String>.from(
+              current.proposalErrorsByRequest,
+            )..[requestId] = 'No se pudieron cargar las propuestas';
+            emit(
+              current.copyWith(
+                loadingProposalRequestIds: nextLoading,
+                proposalErrorsByRequest: nextErrors,
+              ),
+            );
+          }
+        }),
+      );
     } catch (e) {
+      if (generation != _myRequestsGeneration) return;
+      final current = state;
+      if (current is ServiceRequestSuccess && current.requests.isNotEmpty) {
+        return;
+      }
       emit(
         const ServiceRequestError(message: 'Error al cargar tus solicitudes'),
       );
@@ -174,24 +254,51 @@ class ServiceRequestBloc
     ProposalsLoadRequested event,
     Emitter<ServiceRequestState> emit,
   ) async {
-    emit(ProposalsLoading());
+    final current = state;
+    if (current is! ServiceRequestSuccess) return;
+    final requestId = event.requestId;
+    final loadingIds = Set<String>.from(current.loadingProposalRequestIds)
+      ..add(requestId);
+    final errors = Map<String, String>.from(current.proposalErrorsByRequest)
+      ..remove(requestId);
+    emit(
+      current.copyWith(
+        loadingProposalRequestIds: loadingIds,
+        proposalErrorsByRequest: errors,
+      ),
+    );
+
     try {
-      final proposals = await _repository.getProposals(event.requestId);
-      var requestStatus = 'pending';
-      if (event.requestId.isNotEmpty) {
-        try {
-          final requests = await _repository.getMyRequests();
-          requestStatus = requests
-              .firstWhere((r) => r.id == event.requestId)
-              .status;
-        } catch (_) {
-          // Lista de solicitudes no disponible; se asume pending.
-        }
-      }
-      emit(ProposalsLoaded(proposals: proposals, requestStatus: requestStatus));
-    } catch (e) {
+      final proposals = await _repository.getProposals(requestId);
+      final latest = state;
+      if (latest is! ServiceRequestSuccess) return;
+      if (!latest.requests.any((request) => request.id == requestId)) return;
+      final nextMap = Map<String, List<ProposalModel>>.from(
+        latest.proposalsByRequest,
+      )..[requestId] = proposals;
+      final nextLoading = Set<String>.from(latest.loadingProposalRequestIds)
+        ..remove(requestId);
+      final nextErrors = Map<String, String>.from(latest.proposalErrorsByRequest)
+        ..remove(requestId);
       emit(
-        const ProposalsError(message: 'No se pudieron cargar las propuestas'),
+        latest.copyWith(
+          proposalsByRequest: nextMap,
+          loadingProposalRequestIds: nextLoading,
+          proposalErrorsByRequest: nextErrors,
+        ),
+      );
+    } catch (e) {
+      final latest = state;
+      if (latest is! ServiceRequestSuccess) return;
+      final nextLoading = Set<String>.from(latest.loadingProposalRequestIds)
+        ..remove(requestId);
+      final nextErrors = Map<String, String>.from(latest.proposalErrorsByRequest)
+        ..[requestId] = 'No se pudieron cargar las propuestas';
+      emit(
+        latest.copyWith(
+          loadingProposalRequestIds: nextLoading,
+          proposalErrorsByRequest: nextErrors,
+        ),
       );
     }
   }
@@ -200,17 +307,36 @@ class ServiceRequestBloc
     ProposalAcceptRequested event,
     Emitter<ServiceRequestState> emit,
   ) async {
+    final current = state;
+    if (current is! ServiceRequestSuccess) return;
+    if (current.processingProposalId != null) return;
+    emit(current.copyWith(processingProposalId: event.proposalId, actionError: null));
+
     try {
       await _repository.acceptProposal(event.proposalId);
-      emit(ProposalAccepted(requestId: event.requestId));
+      final latest = state;
+      if (latest is ServiceRequestSuccess) {
+        emit(
+          latest.copyWith(
+            processingProposalId: null,
+            acceptedRequestId: event.requestId,
+            acceptedNonce: latest.acceptedNonce + 1,
+            actionError: null,
+          ),
+        );
+      }
       add(const MyRequestsLoadRequested());
-      add(ProposalsLoadRequested(requestId: event.requestId));
     } catch (e) {
-      emit(
-        ProposalActionError(
-          message: _apiErrorMessage(e, 'No se pudo enviar la propuesta'),
-        ),
-      );
+      final latest = state;
+      if (latest is ServiceRequestSuccess) {
+        emit(
+          latest.copyWith(
+            processingProposalId: null,
+            actionError: _apiErrorMessage(e, 'No se pudo enviar la propuesta'),
+            actionErrorNonce: latest.actionErrorNonce + 1,
+          ),
+        );
+      }
     }
   }
 
@@ -218,16 +344,46 @@ class ServiceRequestBloc
     ProposalRejectRequested event,
     Emitter<ServiceRequestState> emit,
   ) async {
+    final current = state;
+    if (current is! ServiceRequestSuccess) return;
+    if (current.processingProposalId != null) return;
+
+    final nextProposalsByRequest = Map<String, List<ProposalModel>>.from(
+      current.proposalsByRequest,
+    );
+    final requestProposals = nextProposalsByRequest[event.requestId];
+    if (requestProposals != null) {
+      nextProposalsByRequest[event.requestId] = requestProposals
+          .where((proposal) => proposal.id != event.proposalId)
+          .toList();
+    }
+    emit(
+      current.copyWith(
+        processingProposalId: event.proposalId,
+        actionError: null,
+        proposalsByRequest: nextProposalsByRequest,
+      ),
+    );
+
     try {
       await _repository.rejectProposal(event.proposalId);
-      add(ProposalsLoadRequested(requestId: event.requestId));
+      final latest = state;
+      if (latest is ServiceRequestSuccess) {
+        emit(latest.copyWith(processingProposalId: null, actionError: null));
+      }
       add(const MyRequestsLoadRequested());
     } catch (e) {
-      emit(
-        ProposalActionError(
-          message: _apiErrorMessage(e, 'No se pudo enviar la propuesta'),
-        ),
-      );
+      final latest = state;
+      if (latest is ServiceRequestSuccess) {
+        emit(
+          latest.copyWith(
+            processingProposalId: null,
+            actionError: _apiErrorMessage(e, 'No se pudo enviar la propuesta'),
+            actionErrorNonce: latest.actionErrorNonce + 1,
+          ),
+        );
+      }
+      add(const MyRequestsLoadRequested());
     }
   }
 

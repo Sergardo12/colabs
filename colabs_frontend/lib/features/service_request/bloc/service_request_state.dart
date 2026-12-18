@@ -1,4 +1,4 @@
-import 'package:equatable/equatable.dart';
+﻿import 'package:equatable/equatable.dart';
 import '../models/proposal_model.dart';
 import '../models/service_request_model.dart';
 
@@ -9,22 +9,84 @@ abstract class ServiceRequestState extends Equatable {
 }
 
 class ServiceRequestInitial extends ServiceRequestState {}
+
 class ServiceRequestLoading extends ServiceRequestState {}
 
 class ServiceRequestSuccess extends ServiceRequestState {
   final List<ServiceRequestModel> requests;
-
-  /// Ids de solicitudes ya calificadas por el demandante
-  /// (cargados desde GET /comment-requests/my-reviews).
   final Set<String> ratedIds;
+  final Map<String, List<ProposalModel>> proposalsByRequest;
+  final Set<String> loadingProposalRequestIds;
+  final Map<String, String> proposalErrorsByRequest;
+  final String? processingProposalId;
+  final String? acceptedRequestId;
+  final int acceptedNonce;
+  final String? actionError;
+  final int actionErrorNonce;
 
   const ServiceRequestSuccess({
     required this.requests,
     this.ratedIds = const {},
+    this.proposalsByRequest = const {},
+    this.loadingProposalRequestIds = const {},
+    this.proposalErrorsByRequest = const {},
+    this.processingProposalId,
+    this.acceptedRequestId,
+    this.acceptedNonce = 0,
+    this.actionError,
+    this.actionErrorNonce = 0,
   });
+
+  ServiceRequestSuccess copyWith({
+    List<ServiceRequestModel>? requests,
+    Set<String>? ratedIds,
+    Map<String, List<ProposalModel>>? proposalsByRequest,
+    Set<String>? loadingProposalRequestIds,
+    Map<String, String>? proposalErrorsByRequest,
+    Object? processingProposalId = _unset,
+    Object? acceptedRequestId = _unset,
+    int? acceptedNonce,
+    Object? actionError = _unset,
+    int? actionErrorNonce,
+  }) {
+    return ServiceRequestSuccess(
+      requests: requests ?? this.requests,
+      ratedIds: ratedIds ?? this.ratedIds,
+      proposalsByRequest: proposalsByRequest ?? this.proposalsByRequest,
+      loadingProposalRequestIds:
+          loadingProposalRequestIds ?? this.loadingProposalRequestIds,
+      proposalErrorsByRequest:
+          proposalErrorsByRequest ?? this.proposalErrorsByRequest,
+      processingProposalId: identical(processingProposalId, _unset)
+          ? this.processingProposalId
+          : processingProposalId as String?,
+      acceptedRequestId: identical(acceptedRequestId, _unset)
+          ? this.acceptedRequestId
+          : acceptedRequestId as String?,
+      acceptedNonce: acceptedNonce ?? this.acceptedNonce,
+      actionError: identical(actionError, _unset)
+          ? this.actionError
+          : actionError as String?,
+      actionErrorNonce: actionErrorNonce ?? this.actionErrorNonce,
+    );
+  }
+
   @override
-  List<Object?> get props => [requests, ratedIds];
+  List<Object?> get props => [
+        requests,
+        ratedIds,
+        proposalsByRequest,
+        loadingProposalRequestIds,
+        proposalErrorsByRequest,
+        processingProposalId,
+        acceptedRequestId,
+        acceptedNonce,
+        actionError,
+        actionErrorNonce,
+      ];
 }
+
+const Object _unset = Object();
 
 class ServiceRequestCreating extends ServiceRequestState {}
 
@@ -70,40 +132,6 @@ class ProposalSent extends ServiceRequestState {
 class ProposalSendError extends ServiceRequestState {
   final String message;
   const ProposalSendError({required this.message});
-  @override
-  List<Object?> get props => [message];
-}
-
-class ProposalsLoading extends ServiceRequestState {}
-
-class ProposalsLoaded extends ServiceRequestState {
-  final List<ProposalModel> proposals;
-  final String requestStatus;
-  const ProposalsLoaded({
-    required this.proposals,
-    required this.requestStatus,
-  });
-  @override
-  List<Object?> get props => [proposals, requestStatus];
-}
-
-class ProposalsError extends ServiceRequestState {
-  final String message;
-  const ProposalsError({required this.message});
-  @override
-  List<Object?> get props => [message];
-}
-
-class ProposalAccepted extends ServiceRequestState {
-  final String requestId;
-  const ProposalAccepted({required this.requestId});
-  @override
-  List<Object?> get props => [requestId];
-}
-
-class ProposalActionError extends ServiceRequestState {
-  final String message;
-  const ProposalActionError({required this.message});
   @override
   List<Object?> get props => [message];
 }

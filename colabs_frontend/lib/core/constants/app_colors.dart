@@ -12,6 +12,14 @@ class AppPalette {
     required this.error,
     required this.navBarBackground,
     required this.navBarBubble,
+    required this.chipBackground,
+    required this.chipText,
+    required this.quotePanelBackground,
+    required this.quotePanelBorder,
+    required this.acceptAction,
+    required this.acceptActionForeground,
+    required this.rejectAction,
+    required this.rejectActionForeground,
   });
 
   final Color primary;
@@ -24,6 +32,14 @@ class AppPalette {
   final Color error;
   final Color navBarBackground;
   final Color navBarBubble;
+  final Color chipBackground;
+  final Color chipText;
+  final Color quotePanelBackground;
+  final Color quotePanelBorder;
+  final Color acceptAction;
+  final Color acceptActionForeground;
+  final Color rejectAction;
+  final Color rejectActionForeground;
 
   static const AppPalette light = AppPalette(
     primary: Color(0xFFFF6200),
@@ -36,6 +52,14 @@ class AppPalette {
     error: Color(0xFFE53935),
     navBarBackground: Color(0xFFE5E5E5),
     navBarBubble: Color(0xFFFF6200),
+    chipBackground: Color(0xFFFFF1E8),
+    chipText: Color(0xFFD4550B),
+    quotePanelBackground: Color(0xFFF4F6F8),
+    quotePanelBorder: Color(0xFFE7EBF0),
+    acceptAction: Color(0xFFF3B48A),
+    acceptActionForeground: Color(0xFFFFFFFF),
+    rejectAction: Color(0xFFF1F2F4),
+    rejectActionForeground: Color(0xFF7A7F87),
   );
 
   static const AppPalette dark = AppPalette(
@@ -49,6 +73,14 @@ class AppPalette {
     error: Color(0xFFE53935),
     navBarBackground: Color(0xFF2E2E2E),
     navBarBubble: Color(0xFFFF6200),
+    chipBackground: Color(0xFF4A2E1E),
+    chipText: Color(0xFFFFB78D),
+    quotePanelBackground: Color(0xFF343434),
+    quotePanelBorder: Color(0xFF4A4A4A),
+    acceptAction: Color(0xFFF3B48A),
+    acceptActionForeground: Color(0xFFFFFFFF),
+    rejectAction: Color(0xFF3A3A3A),
+    rejectActionForeground: Color(0xFFE0E0E0),
   );
 }
 

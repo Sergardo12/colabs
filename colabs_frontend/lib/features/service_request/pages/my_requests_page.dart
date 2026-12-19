@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
@@ -13,6 +13,7 @@ import '../bloc/service_request_state.dart';
 import '../models/proposal_model.dart';
 import '../models/request_status_filter.dart';
 import '../models/service_request_model.dart';
+import 'widgets/accepted_request_card.dart';
 import 'widgets/cancel_service_dialog.dart';
 import 'widgets/rating_bottom_sheet.dart';
 import 'widgets/reload_service_dialog.dart';
@@ -288,6 +289,46 @@ class _MyRequestsPageState extends State<MyRequestsPage> {
                                   );
                                 }
 
+                                if (request.status == 'accepted' &&
+                                    request.acceptedProposal != null) {
+                                  final acceptedProposal =
+                                      request.acceptedProposal!;
+                                  final conversation = _findConversation(
+                                    conversations,
+                                    request.id,
+                                  );
+                                  return AcceptedRequestCard(
+                                    collaboratorName:
+                                        acceptedProposal.colab.fullName,
+                                    collaboratorImage:
+                                        acceptedProposal.colab.imageProfile,
+                                    averageRating:
+                                        acceptedProposal.colab.averageRating,
+                                    category: request.occupation.name,
+                                    description: request.description,
+                                    amountLabel: _formatSolesAmount(
+                                      acceptedProposal.amount,
+                                    ),
+                                    createdAt: request.createdAt,
+                                    onTap: () => Navigator.pushNamed(
+                                      context,
+                                      AppRouter.myRequestDetail,
+                                      arguments: request,
+                                    ),
+                                    onCancel: () => _onCancelTap(request.id),
+                                    onChat: conversation == null
+                                        ? null
+                                        : () => Navigator.pushNamed(
+                                              context,
+                                              AppRouter.chat,
+                                              arguments: {
+                                                'conversation': conversation,
+                                                'post': null,
+                                              },
+                                            ),
+                                  );
+                                }
+
                                 return _ServiceRequestCard(
                                   request: request,
                                   conversation: _findConversation(
@@ -347,6 +388,14 @@ class _MyRequestsPageState extends State<MyRequestsPage> {
         ReloadServiceRequestRequested(serviceRequestId: requestId),
       );
     }
+  }
+
+  String _formatSolesAmount(String rawAmount) {
+    final value = double.tryParse(rawAmount.replaceAll(',', '.').trim());
+    if (value == null) return 'S/ $rawAmount';
+    final isInt = value % 1 == 0;
+    final formatted = isInt ? value.toStringAsFixed(0) : value.toStringAsFixed(2);
+    return 'S/ $formatted';
   }
 
   void _onAcceptProposal(BuildContext context, ProposalModel proposal) {

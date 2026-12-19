@@ -26,6 +26,7 @@ import { NotificationService } from '../notification/notification.service';
 import { toColabPublicView, toUserPublicView } from '../profile-colab/mappers/colab-public.mapper';
 import { ServiceRequestHistoryItemDto } from './dto/service-request-history-response.dto';
 import { offsetLocation } from 'src/common/utils/approximate-location.util';
+import { addAvgRatingSelect, ratingsByColabId } from '../profile-colab/helpers/avg-rating.helper';
 
 interface HistoryRow {
   id: string;
@@ -430,13 +431,37 @@ export class ServiceRequestService {
         .filter((id): id is string => Boolean(id)),
     );
 
+    const profileColabIds = [
+      ...new Set(
+        requests.flatMap((request) =>
+          (request.proposals ?? [])
+            .map((proposal) => proposal.profileColabId ?? proposal.profileColab?.id)
+            .filter((id): id is string => Boolean(id)),
+        ),
+      ),
+    ];
+
+    let ratings = new Map<string, number>();
+    if (profileColabIds.length > 0) {
+      const qb = this.profileColabRepository
+        .createQueryBuilder('profileColab')
+        .where('profileColab.id IN (:...profileColabIds)', { profileColabIds });
+
+      addAvgRatingSelect(qb, 'profileColab');
+      const raw = await qb.getRawMany();
+      ratings = ratingsByColabId(raw, 'profileColab');
+    }
+
     // Añade el número de propuestas/cotizaciones pendientes recibidas por solicitud
     return requests.map(({ proposals, ...request }) => ({
       ...request,
       proposals: proposals?.map((proposal) => ({
         ...proposal,
         profileColab: proposal.profileColab
-          ? toColabPublicView(proposal.profileColab)
+          ? {
+              ...toColabPublicView(proposal.profileColab),
+              averageRating: ratings.get(proposal.profileColabId ?? proposal.profileColab?.id) ?? 0,
+            }
           : undefined,
       })),
       proposalsCount:

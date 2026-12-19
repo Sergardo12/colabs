@@ -20,6 +20,8 @@ class AppPalette {
     required this.acceptActionForeground,
     required this.rejectAction,
     required this.rejectActionForeground,
+    required this.acceptedChipBackground,
+    required this.acceptedChipText,
   });
 
   final Color primary;
@@ -40,6 +42,8 @@ class AppPalette {
   final Color acceptActionForeground;
   final Color rejectAction;
   final Color rejectActionForeground;
+  final Color acceptedChipBackground;
+  final Color acceptedChipText;
 
   static const AppPalette light = AppPalette(
     primary: Color(0xFFFF6200),
@@ -60,6 +64,8 @@ class AppPalette {
     acceptActionForeground: Color(0xFFFFFFFF),
     rejectAction: Color(0xFFF1F2F4),
     rejectActionForeground: Color(0xFF7A7F87),
+    acceptedChipBackground: Color(0xFFE6F5EF),
+    acceptedChipText: Color(0xFF1E8E6E),
   );
 
   static const AppPalette dark = AppPalette(
@@ -81,6 +87,8 @@ class AppPalette {
     acceptActionForeground: Color(0xFFFFFFFF),
     rejectAction: Color(0xFF3A3A3A),
     rejectActionForeground: Color(0xFFE0E0E0),
+    acceptedChipBackground: Color(0xFF1F3A31),
+    acceptedChipText: Color(0xFF8FE0C3),
   );
 }
 

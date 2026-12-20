@@ -61,7 +61,7 @@ class AcceptedRequestCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppSizes.radiusM),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(AppSizes.paddingL),
+            padding: const EdgeInsets.all(AppSizes.paddingM),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -69,14 +69,14 @@ class AcceptedRequestCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     CircleAvatar(
-                      radius: 28,
+                      radius: 24,
                       backgroundColor: colors.primary.withValues(alpha: 0.1),
                       backgroundImage:
                           collaboratorImage != null && collaboratorImage!.isNotEmpty
                               ? NetworkImage(collaboratorImage!)
                               : null,
                       child: collaboratorImage == null || collaboratorImage!.isEmpty
-                          ? Icon(Icons.person, color: colors.primary, size: 28)
+                          ? Icon(Icons.person, color: colors.primary, size: 23)
                           : null,
                     ),
                     const SizedBox(width: AppSizes.paddingM),
@@ -91,7 +91,7 @@ class AcceptedRequestCard extends StatelessWidget {
                                   collaboratorName,
                                   style: TextStyle(
                                     color: colors.textPrimary,
-                                    fontSize: AppSizes.fontL,
+                                    fontSize: AppSizes.fontM,
                                     fontWeight: FontWeight.w700,
                                   ),
                                   maxLines: 1,
@@ -118,7 +118,7 @@ class AcceptedRequestCard extends StatelessWidget {
                             category,
                             style: TextStyle(
                               color: colors.textSecondary,
-                              fontSize: AppSizes.fontM,
+                              fontSize: AppSizes.fontS,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -152,14 +152,14 @@ class AcceptedRequestCard extends StatelessWidget {
                   description,
                   style: TextStyle(
                     color: colors.textPrimary,
-                    fontSize: AppSizes.fontXL,
+                    fontSize: AppSizes.fontL,
                     fontWeight: FontWeight.w700,
                     height: 1.25,
                   ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: AppSizes.paddingM),
+                const SizedBox(height: AppSizes.paddingS),
                 Row(
                   children: [
                     Text(
@@ -182,7 +182,7 @@ class AcceptedRequestCard extends StatelessWidget {
                     ),
                     Icon(
                       Icons.calendar_today_outlined,
-                      size: 16,
+                      size: 14,
                       color: colors.textSecondary,
                     ),
                     const SizedBox(width: 6),
@@ -199,7 +199,7 @@ class AcceptedRequestCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: AppSizes.paddingL),
+                const SizedBox(height: AppSizes.paddingS),
                 Row(
                   children: [
                     Expanded(
@@ -257,7 +257,7 @@ class _PillButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppSizes.buttonHeight / 2),
         onTap: enabled ? onTap : null,
         child: SizedBox(
-          height: AppSizes.buttonHeight,
+          height: 48,
           child: Center(
             child: Text(
               label,

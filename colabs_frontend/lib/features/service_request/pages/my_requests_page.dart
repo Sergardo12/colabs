@@ -15,6 +15,7 @@ import '../models/request_status_filter.dart';
 import '../models/service_request_model.dart';
 import 'widgets/accepted_request_card.dart';
 import 'widgets/cancel_service_dialog.dart';
+import 'widgets/in_progress_request_card.dart';
 import 'widgets/rating_bottom_sheet.dart';
 import 'widgets/reload_service_dialog.dart';
 import 'widgets/request_quotes_card.dart';
@@ -316,6 +317,42 @@ class _MyRequestsPageState extends State<MyRequestsPage> {
                                       arguments: request,
                                     ),
                                     onCancel: () => _onCancelTap(request.id),
+                                    onChat: conversation == null
+                                        ? null
+                                        : () => Navigator.pushNamed(
+                                              context,
+                                              AppRouter.chat,
+                                              arguments: {
+                                                'conversation': conversation,
+                                                'post': null,
+                                              },
+                                            ),
+                                  );
+                                }
+
+                                if (request.status == 'in_progress' &&
+                                    request.acceptedProposal != null) {
+                                  final acceptedProposal =
+                                      request.acceptedProposal!;
+                                  final conversation = _findConversation(
+                                    conversations,
+                                    request.id,
+                                  );
+                                  return InProgressRequestCard(
+                                    collaboratorName:
+                                        acceptedProposal.colab.fullName,
+                                    collaboratorImage:
+                                        acceptedProposal.colab.imageProfile,
+                                    averageRating:
+                                        acceptedProposal.colab.averageRating,
+                                    category: request.occupation.name,
+                                    description: request.description,
+                                    createdAt: request.createdAt,
+                                    onTap: () => Navigator.pushNamed(
+                                      context,
+                                      AppRouter.myRequestDetail,
+                                      arguments: request,
+                                    ),
                                     onChat: conversation == null
                                         ? null
                                         : () => Navigator.pushNamed(

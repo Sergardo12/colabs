@@ -65,6 +65,12 @@ export class ServiceRequest extends BaseEntity {
   @Column({ name: 'completion_date', type: 'timestamptz', nullable: true })
   completionDate?: Date;
 
+  @Column({ name: 'scheduled_at', type: 'timestamptz', nullable: true })
+  scheduledAt?: Date | null;
+
+  @Column({ name: 'reminder_sent_at', type: 'timestamptz', nullable: true })
+  reminderSentAt?: Date | null;
+
   @Column({ name: 'cancelled_by', type: 'varchar', nullable: true })
   cancelledBy?: CancelledBy | null;
 

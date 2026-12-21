@@ -193,6 +193,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         conversationId: event.conversationId,
         content:        event.content,
         amount:         event.amount,
+        scheduledAt:    event.scheduledAt,
       );
       emit(MessagesLoaded(
         messages:           [...current.messages, message],
@@ -204,7 +205,21 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         acceptedAmount:     current.acceptedAmount,
       ));
     } catch (e) {
-      emit(const ChatError(message: 'Error al enviar la oferta'));
+      final message = _apiErrorMessage(e, 'Error al enviar la oferta');
+      if (message == 'Error al enviar la oferta') {
+        emit(ChatError(message: message));
+      } else {
+        emit(MessagesLoaded(
+          messages:           current.messages,
+          conversationId:     current.conversationId,
+          currentUserId:      current.currentUserId,
+          conversationStatus: current.conversationStatus,
+          quoteStatus:        current.quoteStatus,
+          serviceStatus:      current.serviceStatus,
+          acceptedAmount:     current.acceptedAmount,
+          floatingMessage:    message,
+        ));
+      }
     }
   }
 
@@ -233,7 +248,26 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
       }
       emit(OfferAccepted(serviceRequestId: serviceRequestId));
     } catch (e) {
-      emit(const ChatError(message: 'Error al aceptar la oferta'));
+      final message = _apiErrorMessage(e, 'Error al aceptar la oferta');
+      if (message == 'Error al aceptar la oferta') {
+        emit(ChatError(message: message));
+      } else {
+        final current = state;
+        if (current is MessagesLoaded) {
+          emit(MessagesLoaded(
+            messages:           current.messages,
+            conversationId:     current.conversationId,
+            currentUserId:      current.currentUserId,
+            conversationStatus: current.conversationStatus,
+            quoteStatus:        current.quoteStatus,
+            serviceStatus:      current.serviceStatus,
+            acceptedAmount:     current.acceptedAmount,
+            floatingMessage:    message,
+          ));
+        } else {
+          emit(ChatError(message: message));
+        }
+      }
     }
   }
 
@@ -247,6 +281,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
       final message = await _chatRepository.sendQuote(
         conversationId: event.conversationId,
         amount:         event.amount,
+        scheduledAt:    event.scheduledAt,
       );
       // La cotización enviada queda como pendiente de decisión del demandante
       emit(MessagesLoaded(

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
+import '../../../core/utils/date_utils.dart';
 import '../../profile/bloc/profile_bloc.dart';
 import '../../profile/bloc/profile_state.dart';
 import '../../service_request/bloc/service_request_bloc.dart';
@@ -14,6 +15,7 @@ import '../bloc/chat_state.dart';
 import '../models/conversation_model.dart';
 import '../../home/models/post_model.dart';
 import 'widgets/message_bubble.dart';
+import 'widgets/scheduled_service_field.dart';
 
 class ChatPage extends StatefulWidget {
   final ConversationModel conversation;
@@ -123,9 +125,60 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
+  Future<DateTime?> _pickScheduleDate(DateTime current) async {
+    final now = DateTime.now();
+    final today = DateUtils.dateOnly(now);
+    final initial = DateUtils.dateOnly(current).isBefore(today) ? today : DateUtils.dateOnly(current);
+    return showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: today,
+      lastDate: today.add(const Duration(days: 365)),
+      cancelText: 'Cancelar',
+      confirmText: 'OK',
+      builder: (ctx, child) => Theme(
+        data: Theme.of(ctx).copyWith(
+          colorScheme: Theme.of(ctx).colorScheme.copyWith(
+                primary: ctx.colors.primary,
+                onPrimary: ctx.colors.white,
+              ),
+        ),
+        child: child!,
+      ),
+    );
+  }
+
+  Future<TimeOfDay?> _pickScheduleTime(DateTime current) async {
+    return showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(current),
+      initialEntryMode: TimePickerEntryMode.dial,
+      cancelText: 'Cancelar',
+      confirmText: 'OK',
+      builder: (ctx, child) => Theme(
+        data: Theme.of(ctx).copyWith(
+          colorScheme: Theme.of(ctx).colorScheme.copyWith(
+                primary: ctx.colors.primary,
+                onPrimary: ctx.colors.white,
+              ),
+        ),
+        child: child!,
+      ),
+    );
+  }
+
+  String? _scheduleError(DateTime value) {
+    if (!AppDate.isFuture(value)) {
+      return 'La fecha y hora deben ser futuras';
+    }
+    return null;
+  }
+
   void _showOfferBottomSheet() {
     final contentCtrl = TextEditingController();
     final amountCtrl  = TextEditingController();
+    DateTime scheduledAt = AppDate.nextHalfHour(DateTime.now());
+    String? scheduleError;
 
     showModalBottomSheet(
       context:       context,
@@ -135,109 +188,152 @@ class _ChatPageState extends State<ChatPage> {
           top: Radius.circular(20),
         ),
       ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(
-          left:    24,
-          right:   24,
-          top:     24,
-          bottom:  MediaQuery.of(ctx).viewInsets.bottom + 24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Handle
-            Center(
-              child: Container(
-                width:  40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color:        context.colors.textSecondary.withOpacity(0.3),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          Future<void> pickDate() async {
+            final picked = await _pickScheduleDate(scheduledAt);
+            if (picked == null) return;
+            setModalState(() {
+              scheduledAt = DateTime(
+                picked.year,
+                picked.month,
+                picked.day,
+                scheduledAt.hour,
+                scheduledAt.minute,
+              );
+              scheduleError = _scheduleError(scheduledAt);
+            });
+          }
 
-            // Título
-            Text(
-              'Enviar oferta',
-              style: TextStyle(
-                color:      context.colors.textPrimary,
-                fontSize:   AppSizes.fontXL,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 20),
+          Future<void> pickTime() async {
+            final picked = await _pickScheduleTime(scheduledAt);
+            if (picked == null) return;
+            setModalState(() {
+              scheduledAt = DateTime(
+                scheduledAt.year,
+                scheduledAt.month,
+                scheduledAt.day,
+                picked.hour,
+                picked.minute,
+              );
+              scheduleError = _scheduleError(scheduledAt);
+            });
+          }
 
-            // Descripción
-            TextField(
-              controller: contentCtrl,
-              maxLines:   3,
-              decoration: InputDecoration(
-                hintText:    'Describe el servicio acordado...',
-                filled:      true,
-                fillColor:   context.colors.background,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppSizes.radiusM),
-                  borderSide:   BorderSide.none,
-                ),
-              ),
+          return Padding(
+            padding: EdgeInsets.only(
+              left:    24,
+              right:   24,
+              top:     24,
+              bottom:  MediaQuery.of(ctx).viewInsets.bottom + 24,
             ),
-            const SizedBox(height: AppSizes.paddingM),
-
-            // Monto
-            TextField(
-              controller:   amountCtrl,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                hintText:    'Monto acordado',
-                prefixText:  'S/. ',
-                filled:      true,
-                fillColor:   context.colors.background,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppSizes.radiusM),
-                  borderSide:   BorderSide.none,
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSizes.paddingL),
-
-            // Botón enviar
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () {
-                  final amount = double.tryParse(amountCtrl.text);
-                  if (contentCtrl.text.isEmpty || amount == null) return;
-                  context.read<ChatBloc>().add(
-                    SendOfferRequested(
-                      conversationId: widget.conversation.id,
-                      content:        contentCtrl.text.trim(),
-                      amount:         amount,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width:  40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color:        context.colors.textSecondary.withOpacity(0.3),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
-                  );
-                  Navigator.pop(ctx);
-                },
-                child: Text(
-                  'Enviar oferta',
-                  style: TextStyle(
-                    color:      context.colors.white,
-                    fontSize:   AppSizes.fontL,
-                    fontWeight: FontWeight.w600,
                   ),
-                ),
+                  const SizedBox(height: 20),
+                  Text(
+                    'Enviar oferta',
+                    style: TextStyle(
+                      color:      context.colors.textPrimary,
+                      fontSize:   AppSizes.fontXL,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  TextField(
+                    controller: contentCtrl,
+                    maxLines:   3,
+                    decoration: InputDecoration(
+                      hintText:    'Describe el servicio acordado...',
+                      filled:      true,
+                      fillColor:   context.colors.background,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(AppSizes.radiusM),
+                        borderSide:   BorderSide.none,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSizes.paddingM),
+                  TextField(
+                    controller:   amountCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      hintText:    'Monto acordado',
+                      prefixText:  'S/. ',
+                      filled:      true,
+                      fillColor:   context.colors.background,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(AppSizes.radiusM),
+                        borderSide:   BorderSide.none,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSizes.paddingM),
+                  ScheduledServiceField(
+                    value: scheduledAt,
+                    errorText: scheduleError,
+                    onPickDate: pickDate,
+                    onPickTime: pickTime,
+                  ),
+                  const SizedBox(height: AppSizes.paddingL),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: scheduleError != null
+                          ? null
+                          : () {
+                        final amount = double.tryParse(amountCtrl.text);
+                        if (contentCtrl.text.isEmpty || amount == null) return;
+                        final error = _scheduleError(scheduledAt);
+                        if (error != null) {
+                          setModalState(() => scheduleError = error);
+                          return;
+                        }
+                        context.read<ChatBloc>().add(
+                          SendOfferRequested(
+                            conversationId: widget.conversation.id,
+                            content:        contentCtrl.text.trim(),
+                            amount:         amount,
+                            scheduledAt:    scheduledAt,
+                          ),
+                        );
+                        Navigator.pop(ctx);
+                      },
+                      child: Text(
+                        'Enviar oferta',
+                        style: TextStyle(
+                          color:      context.colors.white,
+                          fontSize:   AppSizes.fontL,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
-
   void _showQuoteBottomSheet() {
     final amountCtrl = TextEditingController();
     final formKey    = GlobalKey<FormState>();
+    DateTime scheduledAt = AppDate.nextHalfHour(DateTime.now());
+    String? scheduleError;
 
     showModalBottomSheet(
       context:       context,
@@ -245,105 +341,155 @@ class _ChatPageState extends State<ChatPage> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(
-          left:    24,
-          right:   24,
-          top:     24,
-          bottom:  MediaQuery.of(ctx).viewInsets.bottom + 24,
-        ),
-        child: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width:  40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: context.colors.textSecondary.withOpacity(0.3),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                'Enviar cotización',
-                style: TextStyle(
-                  color:      context.colors.textPrimary,
-                  fontSize:   AppSizes.fontXL,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Ingresa el precio negociado con el solicitante. El demandante podrá aceptarlo o rechazarlo.',
-                style: TextStyle(
-                  color:    context.colors.textSecondary,
-                  fontSize: AppSizes.fontM,
-                ),
-              ),
-              const SizedBox(height: AppSizes.paddingL),
-              TextFormField(
-                controller:   amountCtrl,
-                autofocus:    true,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: InputDecoration(
-                  hintText:    '0.00',
-                  prefixText:  'S/. ',
-                  filled:      true,
-                  fillColor:   context.colors.background,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppSizes.radiusM),
-                    borderSide:   BorderSide.none,
-                  ),
-                ),
-                validator: (value) {
-                  final amount = double.tryParse(value?.trim() ?? '');
-                  if (amount == null || amount <= 0) {
-                    return 'Ingresa un monto mayor a 0';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: AppSizes.paddingL),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () {
-                    if (!formKey.currentState!.validate()) return;
-                    final amount = double.parse(amountCtrl.text.trim());
-                    context.read<ChatBloc>().add(
-                      SendQuoteRequested(
-                        conversationId: widget.conversation.id,
-                        amount:         amount,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          Future<void> pickDate() async {
+            final picked = await _pickScheduleDate(scheduledAt);
+            if (picked == null) return;
+            setModalState(() {
+              scheduledAt = DateTime(
+                picked.year,
+                picked.month,
+                picked.day,
+                scheduledAt.hour,
+                scheduledAt.minute,
+              );
+              scheduleError = _scheduleError(scheduledAt);
+            });
+          }
+
+          Future<void> pickTime() async {
+            final picked = await _pickScheduleTime(scheduledAt);
+            if (picked == null) return;
+            setModalState(() {
+              scheduledAt = DateTime(
+                scheduledAt.year,
+                scheduledAt.month,
+                scheduledAt.day,
+                picked.hour,
+                picked.minute,
+              );
+              scheduleError = _scheduleError(scheduledAt);
+            });
+          }
+
+          return Padding(
+            padding: EdgeInsets.only(
+              left:    24,
+              right:   24,
+              top:     24,
+              bottom:  MediaQuery.of(ctx).viewInsets.bottom + 24,
+            ),
+            child: Form(
+              key: formKey,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width:  40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: context.colors.textSecondary.withOpacity(0.3),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
-                    );
-                    Navigator.pop(ctx);
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: context.colors.primary,
-                    foregroundColor: Colors.white,
-                    minimumSize:
-                        const Size.fromHeight(AppSizes.buttonHeight),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppSizes.radiusM),
                     ),
-                  ),
-                  child: const Text('Enviar cotización'),
+                    const SizedBox(height: 20),
+                    Text(
+                      'Enviar cotización',
+                      style: TextStyle(
+                        color:      context.colors.textPrimary,
+                        fontSize:   AppSizes.fontXL,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Ingresa el precio negociado con el solicitante. El demandante podrá aceptarlo o rechazarlo.',
+                      style: TextStyle(
+                        color:    context.colors.textSecondary,
+                        fontSize: AppSizes.fontM,
+                      ),
+                    ),
+                    const SizedBox(height: AppSizes.paddingL),
+                    TextFormField(
+                      controller:   amountCtrl,
+                      autofocus:    true,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        hintText:    '0.00',
+                        prefixText:  'S/. ',
+                        filled:      true,
+                        fillColor:   context.colors.background,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(AppSizes.radiusM),
+                          borderSide:   BorderSide.none,
+                        ),
+                      ),
+                      validator: (value) {
+                        final amount = double.tryParse(value?.trim() ?? '');
+                        if (amount == null || amount <= 0) {
+                          return 'Ingresa un monto mayor a 0';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: AppSizes.paddingM),
+                    ScheduledServiceField(
+                      value: scheduledAt,
+                      errorText: scheduleError,
+                      onPickDate: pickDate,
+                      onPickTime: pickTime,
+                    ),
+                    const SizedBox(height: AppSizes.paddingL),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: scheduleError != null
+                            ? null
+                            : () {
+                          final valid = formKey.currentState!.validate();
+                          final scheduleValidation = _scheduleError(scheduledAt);
+                          if (scheduleValidation != null) {
+                            setModalState(() => scheduleError = scheduleValidation);
+                          }
+                          if (!valid || scheduleValidation != null) return;
+                          final amount = double.parse(amountCtrl.text.trim());
+                          context.read<ChatBloc>().add(
+                            SendQuoteRequested(
+                              conversationId: widget.conversation.id,
+                              amount:         amount,
+                              scheduledAt:    scheduledAt,
+                            ),
+                          );
+                          Navigator.pop(ctx);
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: context.colors.primary,
+                          foregroundColor: Colors.white,
+                          minimumSize:
+                              const Size.fromHeight(AppSizes.buttonHeight),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(AppSizes.radiusM),
+                          ),
+                        ),
+                        child: const Text('Enviar cotización'),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }
-
   @override
   Widget build(BuildContext context) {
     // Obtener el perfil del interlocutor

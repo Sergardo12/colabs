@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
+import '../../../../core/utils/date_utils.dart';
 import '../../models/message_model.dart';
 
 class MessageBubble extends StatelessWidget {
@@ -116,7 +117,7 @@ class MessageBubble extends StatelessWidget {
                           ),
                           child: Text(
                             isOfferAccepted
-                                ? 'Oferta aceptada ✓'
+                                ? 'Oferta aceptada âœ“'
                                 : 'Aceptar oferta',
                             style: const TextStyle(
                               color:      Colors.white,
@@ -131,6 +132,20 @@ class MessageBubble extends StatelessWidget {
                 ),
               ),
             ],
+            if (message.scheduledAt != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSizes.paddingXS),
+                child: Text(
+                  'Programado: ${AppDate.formatScheduled(message.scheduledAt!)}',
+                  style: TextStyle(
+                    color: isMe
+                        ? context.colors.white.withOpacity(0.85)
+                        : context.colors.textSecondary,
+                    fontSize: AppSizes.fontS,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
             Text(
               message.content,
               style: TextStyle(
@@ -227,7 +242,7 @@ class _QuoteCard extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               Text(
-                'Cotización: S/ ${amount.toStringAsFixed(2)}',
+                'CotizaciÃ³n: S/ ${amount.toStringAsFixed(2)}',
                 style: TextStyle(
                   color:      isMe ? context.colors.white : context.colors.primary,
                   fontSize:   AppSizes.fontS,
@@ -258,7 +273,7 @@ class _QuoteCard extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              'La solicitud pasará a "En proceso" al aceptar.',
+              'La solicitud pasarÃ¡ a "En proceso" al aceptar.',
               style: TextStyle(
                 color:    isMe
                     ? context.colors.white.withOpacity(0.7)
@@ -271,10 +286,10 @@ class _QuoteCard extends StatelessWidget {
               padding: const EdgeInsets.only(top: 2),
               child: Text(
                 accepted
-                    ? 'Cotización aceptada ✓'
+                    ? 'CotizaciÃ³n aceptada âœ“'
                     : rejected
-                        ? 'Cotización rechazada'
-                        : 'Cotización reemplazada',
+                        ? 'CotizaciÃ³n rechazada'
+                        : 'CotizaciÃ³n reemplazada',
                 style: TextStyle(
                   color:    accepted
                       ? const Color(0xFF4CAF50)

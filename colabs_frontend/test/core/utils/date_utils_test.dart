@@ -2,6 +2,53 @@
 import 'package:colabs_frontend/core/utils/date_utils.dart';
 
 void main() {
+  group('AppDate.nextHalfHour', () {
+    test('redondea al siguiente bloque de 30 minutos', () {
+      expect(
+        AppDate.nextHalfHour(DateTime(2026, 12, 20, 17, 14)),
+        DateTime(2026, 12, 20, 17, 30),
+      );
+      expect(
+        AppDate.nextHalfHour(DateTime(2026, 12, 20, 8, 43)),
+        DateTime(2026, 12, 20, 9, 0),
+      );
+      expect(
+        AppDate.nextHalfHour(DateTime(2026, 12, 20, 17, 30)),
+        DateTime(2026, 12, 20, 18, 0),
+      );
+      expect(
+        AppDate.nextHalfHour(DateTime(2026, 12, 20, 23, 45)),
+        DateTime(2026, 12, 21, 0, 0),
+      );
+      expect(
+        AppDate.nextHalfHour(DateTime(2026, 12, 20, 11, 59)),
+        DateTime(2026, 12, 20, 12, 0),
+      );
+    });
+  });
+
+  group('AppDate.isFuture', () {
+    test('valida si la fecha es futura respecto al momento actual', () {
+      final now = DateTime(2026, 12, 20, 17, 29);
+      expect(AppDate.isFuture(DateTime(2026, 12, 20, 17, 30), now: now), isTrue);
+      expect(AppDate.isFuture(DateTime(2026, 12, 20, 17, 29), now: now), isFalse);
+      expect(AppDate.isFuture(DateTime(2026, 12, 20, 17, 0), now: now), isFalse);
+    });
+  });
+
+  group('AppDate.formatScheduled', () {
+    test('formatea fecha y hora local con notación 12h', () {
+      final iso = DateTime(2026, 12, 20, 22, 30).toUtc().toIso8601String();
+      final local = DateTime.parse(iso).toLocal();
+      final expectedHour24 = local.hour;
+      final hour12 = expectedHour24 % 12 == 0 ? 12 : expectedHour24 % 12;
+      final suffix = expectedHour24 >= 12 ? 'p. m.' : 'a. m.';
+      final expected =
+          '${local.day.toString().padLeft(2, '0')}/${local.month.toString().padLeft(2, '0')}/${local.year} • $hour12:${local.minute.toString().padLeft(2, '0')} $suffix';
+      expect(AppDate.formatScheduled(iso), expected);
+    });
+  });
+
   group('AppDate.timeAgo', () {
     final now = DateTime(2026, 5, 10, 12, 0, 0);
 

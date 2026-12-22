@@ -3,6 +3,7 @@ import {
   NotFoundException,
   ForbiddenException,
   ConflictException,
+  BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, IsNull } from 'typeorm';
@@ -124,6 +125,7 @@ export class ProposalService {
       profileColabId: profile.id,
       serviceRequestId: dto.serviceRequestId,
       amount: dto.amount,
+      scheduledAt: dto.scheduledAt ? new Date(dto.scheduledAt) : undefined,
       status: ProposalStatus.PENDING,
     });
 
@@ -154,6 +156,7 @@ export class ProposalService {
     userId: string,
     serviceRequestId: string,
     amount: number,
+    scheduledAt?: string,
   ) {
     const profile = await this.profileColabRepository.findOne({
       where: { userId },
@@ -183,7 +186,7 @@ export class ProposalService {
     }
 
     if (serviceRequest.status === ServiceRequestStatus.PENDING) {
-      return this.create(userId, { serviceRequestId, amount });
+      return this.create(userId, { serviceRequestId, amount, scheduledAt });
     }
 
     // Con la solicitud ya aceptada, solo el colaborador elegido envía la cotización final
@@ -215,6 +218,7 @@ export class ProposalService {
       profileColabId: profile.id,
       serviceRequestId,
       amount,
+      scheduledAt: scheduledAt ? new Date(scheduledAt) : undefined,
       status: ProposalStatus.PENDING,
     });
 
@@ -422,6 +426,13 @@ export class ProposalService {
       throw new ForbiddenException('Esta solicitud ya no está disponible');
     }
 
+    const scheduledAt = proposal.scheduledAt ?? null;
+    if (scheduledAt && scheduledAt.getTime() <= Date.now()) {
+      throw new BadRequestException(
+        'La fecha propuesta ya pasó, pide una nueva cotización',
+      );
+    }
+
     // Aceptar esta propuesta
     proposal.status = ProposalStatus.ACCEPTED;
     await this.proposalRepository.save(proposal);
@@ -438,9 +449,17 @@ export class ProposalService {
       .execute();
 
     // Actualizar el estado de la solicitud a accepted
+    const requestUpdate: Partial<ServiceRequest> = {
+      status: ServiceRequestStatus.ACCEPTED,
+      acceptanceDate: new Date(),
+    };
+    if (scheduledAt) {
+      requestUpdate.scheduledAt = scheduledAt;
+      requestUpdate.reminderSentAt = null;
+    }
     await this.serviceRequestRepository.update(
       { id: proposal.serviceRequestId },
-      { status: ServiceRequestStatus.ACCEPTED, acceptanceDate: new Date() },
+      requestUpdate,
     );
 
     // Notificar al colaborador
@@ -622,6 +641,13 @@ export class ProposalService {
       throw new ForbiddenException('Esta solicitud ya no está disponible');
     }
 
+    const scheduledAt = proposal.scheduledAt ?? null;
+    if (scheduledAt && scheduledAt.getTime() <= Date.now()) {
+      throw new BadRequestException(
+        'La fecha propuesta ya pasó, pide una nueva cotización',
+      );
+    }
+
     // Aceptar esta cotización
     proposal.status = ProposalStatus.ACCEPTED;
     await this.proposalRepository.save(proposal);
@@ -640,9 +666,17 @@ export class ProposalService {
     // La solicitud queda "aceptada" con el precio acordado; la transición a
     // "en proceso" la realiza únicamente el colaborador ganador desde su card
     // (PATCH /service-requests/:id/start).
+    const requestUpdate: Partial<ServiceRequest> = {
+      status: ServiceRequestStatus.ACCEPTED,
+      acceptanceDate: new Date(),
+    };
+    if (scheduledAt) {
+      requestUpdate.scheduledAt = scheduledAt;
+      requestUpdate.reminderSentAt = null;
+    }
     await this.serviceRequestRepository.update(
       { id: proposal.serviceRequestId },
-      { status: ServiceRequestStatus.ACCEPTED, acceptanceDate: new Date() },
+      requestUpdate,
     );
 
     // La conversación queda cerrada para nuevas cotizaciones

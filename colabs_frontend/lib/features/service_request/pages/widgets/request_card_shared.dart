@@ -235,8 +235,9 @@ class RequestDateLabel extends StatelessWidget {
   const RequestDateLabel({super.key, required this.dateIso});
 
   static String formatDate(String value) {
-    final date = AppDate.fromApi(value);
-    return '${date.day}/${date.month}/${date.year}';
+    final parsed = DateTime.tryParse(value);
+    if (parsed == null) return value;
+    return AppDate.formatScheduled(value);
   }
 
   @override

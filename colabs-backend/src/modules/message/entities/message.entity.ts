@@ -30,6 +30,9 @@ export class Message extends BaseEntity {
   @Column({ name: 'is_read', default: false })
   isRead!: boolean;
 
+  @Column({ name: 'scheduled_at', type: 'timestamptz', nullable: true })
+  scheduledAt?: Date | null;
+
   @ManyToOne(() => Conversation, (conversation) => conversation.messages)
   @JoinColumn({ name: 'conversation_id' })
   conversation!: Conversation;

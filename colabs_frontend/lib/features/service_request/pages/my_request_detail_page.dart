@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import '../../../core/constants/app_sizes.dart';
+import '../../../core/utils/date_utils.dart';
 import '../bloc/service_request_bloc.dart';
 import '../bloc/service_request_event.dart';
 import '../bloc/service_request_state.dart';
@@ -126,13 +127,13 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
   void _onSubmit() {
     if (_directionCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ingresa la dirección')),
+        const SnackBar(content: Text('Ingresa la direcciÃƒÂ³n')),
       );
       return;
     }
     if (_descCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Describe qué necesitas')),
+        const SnackBar(content: Text('Describe quÃƒÂ© necesitas')),
       );
       return;
     }
@@ -161,7 +162,7 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
           Navigator.pop(context);
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content:         Text('¡Solicitud enviada al colaborador! 🎉'),
+              content:         Text('Ã‚Â¡Solicitud enviada al colaborador! Ã°Å¸Å½â€°'),
               backgroundColor: Color(0xFF4CAF50),
             ),
           );
@@ -237,7 +238,7 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
               ),
             ),
 
-            // Pin fijo en centro — solo en modo solicitud
+            // Pin fijo en centro Ã¢â‚¬â€ solo en modo solicitud
             if (_isRequestMode)
               const Positioned.fill(
                 child: IgnorePointer(
@@ -360,6 +361,11 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
                             ),
                             const SizedBox(height: AppSizes.paddingS),
                             _DetailRow(
+                              icon:  Icons.calendar_today_outlined,
+                              value: AppDate.formatScheduled(widget.request.scheduledAt ?? widget.request.createdAt),
+                            ),
+                            const SizedBox(height: AppSizes.paddingS),
+                            _DetailRow(
                               icon:  Icons.description_outlined,
                               value: widget.request.description,
                             ),
@@ -393,7 +399,7 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
                               controller: _directionCtrl,
                               onChanged:  _onDirectionChanged,
                               decoration: InputDecoration(
-                                hintText:   'Dirección del servicio',
+                                hintText:   'DirecciÃƒÂ³n del servicio',
                                 prefixIcon: const Icon(
                                     Icons.location_on_outlined),
                                 suffixIcon: _loadingAddress
@@ -414,12 +420,12 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
                               controller: _descCtrl,
                               maxLines:   2,
                               decoration: const InputDecoration(
-                                hintText: 'Describe qué necesitas',
+                                hintText: 'Describe quÃƒÂ© necesitas',
                               ),
                             ),
                             const SizedBox(height: AppSizes.paddingS),
                             const Text(
-                              'El precio final puede variar según el alcance del trabajo',
+                              'El precio final puede variar segÃƒÂºn el alcance del trabajo',
                               style: TextStyle(
                                 color:    Color(0xFF6B7280),
                                 fontSize: 11,

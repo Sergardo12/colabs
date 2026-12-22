@@ -238,12 +238,18 @@ export class ConversationService {
       await this.conversationRepository.save(conversation);
     }
 
+    const scheduledAt =
+      dto.type === MessageType.OFFER && dto.scheduledAt
+        ? new Date(dto.scheduledAt)
+        : undefined;
+
     const message = this.messageRepository.create({
       conversationId,
       senderId: userId,
       content: dto.content,
       type: dto.type ?? MessageType.TEXT,
       amount: dto.amount,
+      scheduledAt,
       isRead: false,
     });
 
@@ -307,6 +313,13 @@ export class ConversationService {
 
     if (!lastOffer) throw new NotFoundException('No se encontró la oferta');
 
+    const scheduledAt = lastOffer.scheduledAt ?? null;
+    if (scheduledAt && scheduledAt.getTime() <= Date.now()) {
+      throw new BadRequestException(
+        'La fecha propuesta ya pasó, pide una nueva cotización',
+      );
+    }
+
     // Obtener la primera ocupación del colaborador
     const occupationId = conversation.profileColab.occupations[0]?.id;
 
@@ -324,6 +337,8 @@ export class ConversationService {
       description: `Servicio coordinado via chat — S/. ${lastOffer.amount}`,
       status: ServiceRequestStatus.ACCEPTED,
       acceptanceDate: new Date(),
+      scheduledAt,
+      reminderSentAt: null,
     });
 
     const saved = await this.serviceRequestRepository.save(serviceRequest);
@@ -349,7 +364,12 @@ export class ConversationService {
     };
   }
 
-  async sendQuote(conversationId: string, userId: string, amount: number) {
+  async sendQuote(
+    conversationId: string,
+    userId: string,
+    amount: number,
+    scheduledAt?: string,
+  ) {
     const conversation = await this.loadAsParticipant(conversationId, userId);
 
     // Flow A: el chat está vinculado a una solicitud de servicio (no a un post)
@@ -416,6 +436,7 @@ export class ConversationService {
       userId,
       conversation.serviceRequestId,
       amount,
+      scheduledAt,
     );
 
     const message = this.messageRepository.create({
@@ -424,6 +445,7 @@ export class ConversationService {
       content: `Cotización por S/. ${amount.toFixed(2)}`,
       type: MessageType.OFFER,
       amount,
+      scheduledAt: scheduledAt ? new Date(scheduledAt) : undefined,
       isRead: false,
     });
 

@@ -119,6 +119,7 @@ class ChatRepository {
     required String conversationId,
     required String content,
     required double amount,
+    DateTime? scheduledAt,
   }) async {
     final token = await _getToken();
     return _chatService.sendOffer(
@@ -126,6 +127,7 @@ class ChatRepository {
       conversationId: conversationId,
       content:        content,
       amount:         amount,
+      scheduledAt:    scheduledAt,
     );
   }
 
@@ -146,12 +148,14 @@ class ChatRepository {
   Future<MessageModel> sendQuote({
     required String conversationId,
     required double amount,
+    DateTime? scheduledAt,
   }) async {
     final token = await _getToken();
     return _chatService.sendQuote(
       token:          token,
       conversationId: conversationId,
       amount:         amount,
+      scheduledAt:    scheduledAt,
     );
   }
 

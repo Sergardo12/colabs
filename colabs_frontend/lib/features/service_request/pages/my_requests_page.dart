@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
+import '../../../core/utils/date_utils.dart';
 import '../../../core/routes/app_router.dart';
 import '../../chat/bloc/chat_bloc.dart';
 import '../../chat/bloc/chat_event.dart';
@@ -190,7 +191,7 @@ class _MyRequestsPageState extends State<MyRequestsPage> {
                               ),
                               const SizedBox(height: AppSizes.paddingM),
                               Text(
-                                'No tienes solicitudes aún',
+                                'No tienes solicitudes aÃƒÂºn',
                                 style: TextStyle(
                                   color: context.colors.textSecondary,
                                 ),
@@ -310,7 +311,7 @@ class _MyRequestsPageState extends State<MyRequestsPage> {
                                     amountLabel: _formatSolesAmount(
                                       acceptedProposal.amount,
                                     ),
-                                    createdAt: request.createdAt,
+                                    createdAt: request.scheduledAt ?? request.createdAt,
                                     onTap: () => Navigator.pushNamed(
                                       context,
                                       AppRouter.myRequestDetail,
@@ -347,7 +348,7 @@ class _MyRequestsPageState extends State<MyRequestsPage> {
                                         acceptedProposal.colab.averageRating,
                                     category: request.occupation.name,
                                     description: request.description,
-                                    createdAt: request.createdAt,
+                                    createdAt: request.scheduledAt ?? request.createdAt,
                                     onTap: () => Navigator.pushNamed(
                                       context,
                                       AppRouter.myRequestDetail,
@@ -585,7 +586,7 @@ class _ServiceRequestCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  _formatDate(request.createdAt),
+                  _formatDate(request.scheduledAt ?? request.createdAt),
                   style: TextStyle(
                     color: context.colors.textSecondary,
                     fontSize: AppSizes.fontS,
@@ -674,11 +675,10 @@ class _ServiceRequestCard extends StatelessWidget {
     );
   }
 
-  String _formatDate(String createdAt) {
-    final date = DateTime.parse(
-      createdAt.endsWith('Z') ? createdAt : '${createdAt}Z',
-    ).toLocal();
-    return '${date.day}/${date.month}/${date.year}';
+  String _formatDate(String value) {
+    final parsed = DateTime.tryParse(value);
+    if (parsed == null) return value;
+    return AppDate.formatScheduled(value);
   }
 }
 
@@ -770,7 +770,7 @@ class _ProposalsBadge extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           Text(
-            count == 1 ? '1 cotización' : '$count cotizaciones',
+            count == 1 ? '1 cotizaciÃƒÂ³n' : '$count cotizaciones',
             style: TextStyle(
               color: context.colors.primary,
               fontSize: AppSizes.fontS,

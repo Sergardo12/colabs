@@ -86,6 +86,7 @@ class ServiceRequestModel {
   final String createdAt;
   final String? acceptanceDate;
   final String? completionDate;
+  final String? scheduledAt;
   final double? distanceKm;
   final int? proposalsCount;
   final ServiceRequestOccupation occupation;
@@ -103,6 +104,7 @@ class ServiceRequestModel {
     required this.createdAt,
     this.acceptanceDate,
     this.completionDate,
+    this.scheduledAt,
     this.distanceKm,
     this.proposalsCount,
     required this.occupation,
@@ -122,6 +124,7 @@ class ServiceRequestModel {
       createdAt: json['createdAt'] as String,
       acceptanceDate: json['acceptanceDate'] as String?,
       completionDate: json['completionDate'] as String?,
+      scheduledAt: json['scheduledAt'] as String?,
       distanceKm: (json['distanceKm'] as num?)?.toDouble(),
       proposalsCount: (json['proposalsCount'] as num?)?.toInt(),
       occupation: ServiceRequestOccupation.fromJson(

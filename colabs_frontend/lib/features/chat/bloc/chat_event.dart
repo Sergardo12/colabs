@@ -67,15 +67,17 @@ class SendOfferRequested extends ChatEvent {
   final String conversationId;
   final String content;
   final double amount;
+  final DateTime? scheduledAt;
 
   const SendOfferRequested({
     required this.conversationId,
     required this.content,
     required this.amount,
+    this.scheduledAt,
   });
 
   @override
-  List<Object?> get props => [conversationId, content, amount];
+  List<Object?> get props => [conversationId, content, amount, scheduledAt];
 }
 
 class AcceptOfferRequested extends ChatEvent {
@@ -94,14 +96,16 @@ class AcceptOfferRequested extends ChatEvent {
 class SendQuoteRequested extends ChatEvent {
   final String conversationId;
   final double amount;
+  final DateTime? scheduledAt;
 
   const SendQuoteRequested({
     required this.conversationId,
     required this.amount,
+    this.scheduledAt,
   });
 
   @override
-  List<Object?> get props => [conversationId, amount];
+  List<Object?> get props => [conversationId, amount, scheduledAt];
 }
 
 class QuoteStatusLoadRequested extends ChatEvent {

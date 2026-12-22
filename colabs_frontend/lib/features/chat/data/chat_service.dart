@@ -83,6 +83,7 @@ class ChatService {
     required String conversationId,
     required String content,
     required double amount,
+    DateTime? scheduledAt,
   }) async {
     final response = await _dio.post(
       '/conversations/$conversationId/messages',
@@ -90,6 +91,8 @@ class ChatService {
         'content': content,
         'type':    'offer',
         'amount':  amount,
+        if (scheduledAt != null)
+          'scheduledAt': scheduledAt.toUtc().toIso8601String(),
       },
       options: Options(headers: {'Authorization': 'Bearer $token'}),
     );
@@ -115,10 +118,15 @@ class ChatService {
     required String token,
     required String conversationId,
     required double amount,
+    DateTime? scheduledAt,
   }) async {
     final response = await _dio.post(
       '/conversations/$conversationId/quote',
-      data: {'amount': amount},
+      data: {
+        'amount': amount,
+        if (scheduledAt != null)
+          'scheduledAt': scheduledAt.toUtc().toIso8601String(),
+      },
       options: Options(headers: {'Authorization': 'Bearer $token'}),
     );
     return MessageModel.fromJson(response.data as Map<String, dynamic>);

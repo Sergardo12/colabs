@@ -7,6 +7,7 @@ class MessageModel {
   final double? amount;
   final bool    isRead;
   final String  createdAt;
+  final String? scheduledAt;
 
   const MessageModel({
     required this.id,
@@ -17,6 +18,7 @@ class MessageModel {
     this.amount,
     required this.isRead,
     required this.createdAt,
+    this.scheduledAt,
   });
 
   factory MessageModel.fromJson(Map<String, dynamic> json) {
@@ -31,6 +33,7 @@ class MessageModel {
                         : null,
       isRead:         json['isRead']         as bool,
       createdAt:      json['createdAt']      as String,
+      scheduledAt:    json['scheduledAt']    as String?,
     );
   }
 }

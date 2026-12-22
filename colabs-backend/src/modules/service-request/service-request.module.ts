@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ServiceRequestController } from './service-request.controller';
 import { ServiceRequestService } from './service-request.service';
+import { ServiceReminderService } from './service-reminder.service';
 import { ServiceRequest } from './entities/service-request.entity';
 import { ProfileColab } from '../profile-colab/entities/profile-colab.entity';
 import { User } from '../users/entities/user.entity';
@@ -29,7 +30,7 @@ import { NotificationModule } from '../notification/notification.module';
     NotificationModule,
   ],
   controllers: [ServiceRequestController],
-  providers: [ServiceRequestService],
+  providers: [ServiceRequestService, ServiceReminderService],
   exports: [ServiceRequestService],
 })
 export class ServiceRequestModule {}

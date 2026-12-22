@@ -84,7 +84,12 @@ export class ConversationController {
     @CurrentUser() user: JwtPayload,
     @Body() dto: SendQuoteDto,
   ) {
-    return this.conversationService.sendQuote(id, user.id, dto.amount);
+    return this.conversationService.sendQuote(
+      id,
+      user.id,
+      dto.amount,
+      dto.scheduledAt,
+    );
   }
 
   @Get(':id/quote')

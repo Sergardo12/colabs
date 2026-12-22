@@ -20,6 +20,9 @@ export class Proposal extends BaseEntity {
   @Column({ type: 'decimal', precision: 10, scale: 2 })
   amount!: number;
 
+  @Column({ name: 'scheduled_at', type: 'timestamptz', nullable: true })
+  scheduledAt?: Date | null;
+
   @ManyToOne(() => ProfileColab, (profile) => profile.proposals)
   @JoinColumn({ name: 'profile_colab_id' })
   profileColab!: ProfileColab;

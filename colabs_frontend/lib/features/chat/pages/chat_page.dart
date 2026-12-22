@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
@@ -134,6 +135,7 @@ class _ChatPageState extends State<ChatPage> {
       initialDate: initial,
       firstDate: today,
       lastDate: today.add(const Duration(days: 365)),
+      initialEntryMode: DatePickerEntryMode.calendarOnly,
       cancelText: 'Cancelar',
       confirmText: 'OK',
       builder: (ctx, child) => Theme(
@@ -421,6 +423,18 @@ class _ChatPageState extends State<ChatPage> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                        TextInputFormatter.withFunction((oldValue, newValue) {
+                          final text = newValue.text;
+                          if (text.isEmpty) return newValue;
+                          if ('.'.allMatches(text).length > 1) return oldValue;
+                          final parts = text.split('.');
+                          if (parts.length == 2 && parts[1].length > 2) return oldValue;
+                          if (!RegExp(r'^\d*\.?\d{0,2}$').hasMatch(text)) return oldValue;
+                          return newValue;
+                        }),
+                      ],
                       decoration: InputDecoration(
                         hintText:    '0.00',
                         prefixText:  'S/. ',

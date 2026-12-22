@@ -36,56 +36,83 @@ class ScheduledServiceField extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSizes.paddingS),
-        InkWell(
-          onTap: onPickDate,
-          borderRadius: BorderRadius.circular(AppSizes.radiusM),
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSizes.paddingM,
-              vertical: 14,
-            ),
-            decoration: BoxDecoration(
-              color: colors.background,
-              borderRadius: BorderRadius.circular(AppSizes.radiusM),
-              border: Border.all(
-                color: errorText != null ? colors.error : Colors.transparent,
-              ),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.calendar_today_outlined, color: colors.primary, size: 20),
-                const SizedBox(width: AppSizes.paddingS),
-                Expanded(
-                  child: Text(
-                    dateText,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: colors.textPrimary, fontSize: AppSizes.fontM),
+        Row(
+          children: [
+            Expanded(
+              child: InkWell(
+                onTap: onPickDate,
+                borderRadius: BorderRadius.circular(AppSizes.radiusM),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSizes.paddingM,
+                    vertical: 14,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.background,
+                    borderRadius: BorderRadius.circular(AppSizes.radiusM),
+                    border: Border.all(
+                      color: errorText != null ? colors.error : Colors.transparent,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.calendar_today_outlined,
+                          color: colors.primary, size: 20),
+                      const SizedBox(width: AppSizes.paddingS),
+                      Expanded(
+                        child: Text(
+                          dateText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: colors.textPrimary,
+                            fontSize: AppSizes.fontM,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                InkWell(
-                  onTap: onPickTime,
-                  borderRadius: BorderRadius.circular(AppSizes.radiusS),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.access_time, color: colors.primary, size: 18),
-                        const SizedBox(width: 4),
-                        Text(
+              ),
+            ),
+            const SizedBox(width: AppSizes.paddingS),
+            Expanded(
+              child: InkWell(
+                onTap: onPickTime,
+                borderRadius: BorderRadius.circular(AppSizes.radiusM),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSizes.paddingM,
+                    vertical: 14,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.background,
+                    borderRadius: BorderRadius.circular(AppSizes.radiusM),
+                    border: Border.all(
+                      color: errorText != null ? colors.error : Colors.transparent,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.access_time, color: colors.primary, size: 18),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
                           timeText,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: colors.textPrimary, fontSize: AppSizes.fontM),
+                          style: TextStyle(
+                            color: colors.textPrimary,
+                            fontSize: AppSizes.fontM,
+                          ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
         if (errorText != null) ...[
           const SizedBox(height: 6),

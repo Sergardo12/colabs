@@ -1,8 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/intl.dart' as intl;
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/utils/date_utils.dart';
@@ -163,8 +166,28 @@ class _ChatPageState extends State<ChatPage> {
                 primary: ctx.colors.primary,
                 onPrimary: ctx.colors.white,
               ),
+          timePickerTheme: TimePickerThemeData(
+            dayPeriodColor: WidgetStateColor.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? ctx.colors.acceptAction
+                  : Colors.transparent,
+            ),
+            dayPeriodTextColor: WidgetStateColor.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? const Color(0xFF4A2410)
+                  : ctx.colors.textSecondary,
+            ),
+          ),
         ),
-        child: child!,
+        child: Localizations.override(
+          context: ctx,
+          locale: const Locale('es', 'US'),
+          delegates: const [_AmPmMaterialLocalizationsDelegate()],
+          child: MediaQuery(
+            data: MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: false),
+            child: child!,
+          ),
+        ),
       ),
     );
   }
@@ -1077,4 +1100,99 @@ class _PostReferenceBanner extends StatelessWidget {
       ),
     );
   }
+}
+
+class _AmPmMaterialLocalizationEsUs extends MaterialLocalizationEsUs {
+  const _AmPmMaterialLocalizationEsUs({
+    required super.fullYearFormat,
+    required super.compactDateFormat,
+    required super.shortDateFormat,
+    required super.mediumDateFormat,
+    required super.longDateFormat,
+    required super.yearMonthFormat,
+    required super.shortMonthDayFormat,
+    required super.decimalFormat,
+    required super.twoDigitZeroPaddedFormat,
+  });
+
+  @override
+  String get anteMeridiemAbbreviation => 'AM';
+
+  @override
+  String get postMeridiemAbbreviation => 'PM';
+}
+
+class _AmPmMaterialLocalizationsDelegate
+    extends LocalizationsDelegate<MaterialLocalizations> {
+  const _AmPmMaterialLocalizationsDelegate();
+
+  @override
+  bool isSupported(Locale locale) => locale.languageCode == 'es';
+
+  @override
+  Future<MaterialLocalizations> load(Locale locale) {
+    final String localeName = intl.Intl.canonicalizedLocale(locale.toString());
+    intl.DateFormat fullYearFormat;
+    intl.DateFormat compactDateFormat;
+    intl.DateFormat shortDateFormat;
+    intl.DateFormat mediumDateFormat;
+    intl.DateFormat longDateFormat;
+    intl.DateFormat yearMonthFormat;
+    intl.DateFormat shortMonthDayFormat;
+    if (intl.DateFormat.localeExists(localeName)) {
+      fullYearFormat = intl.DateFormat.y(localeName);
+      compactDateFormat = intl.DateFormat.yMd(localeName);
+      shortDateFormat = intl.DateFormat.yMMMd(localeName);
+      mediumDateFormat = intl.DateFormat.MMMEd(localeName);
+      longDateFormat = intl.DateFormat.yMMMMEEEEd(localeName);
+      yearMonthFormat = intl.DateFormat.yMMMM(localeName);
+      shortMonthDayFormat = intl.DateFormat.MMMd(localeName);
+    } else if (intl.DateFormat.localeExists(locale.languageCode)) {
+      fullYearFormat = intl.DateFormat.y(locale.languageCode);
+      compactDateFormat = intl.DateFormat.yMd(locale.languageCode);
+      shortDateFormat = intl.DateFormat.yMMMd(locale.languageCode);
+      mediumDateFormat = intl.DateFormat.MMMEd(locale.languageCode);
+      longDateFormat = intl.DateFormat.yMMMMEEEEd(locale.languageCode);
+      yearMonthFormat = intl.DateFormat.yMMMM(locale.languageCode);
+      shortMonthDayFormat = intl.DateFormat.MMMd(locale.languageCode);
+    } else {
+      fullYearFormat = intl.DateFormat.y();
+      compactDateFormat = intl.DateFormat.yMd();
+      shortDateFormat = intl.DateFormat.yMMMd();
+      mediumDateFormat = intl.DateFormat.MMMEd();
+      longDateFormat = intl.DateFormat.yMMMMEEEEd();
+      yearMonthFormat = intl.DateFormat.yMMMM();
+      shortMonthDayFormat = intl.DateFormat.MMMd();
+    }
+
+    final intl.NumberFormat decimalFormat;
+    final intl.NumberFormat twoDigitZeroPaddedFormat;
+    if (intl.NumberFormat.localeExists(localeName)) {
+      decimalFormat = intl.NumberFormat.decimalPattern(localeName);
+      twoDigitZeroPaddedFormat = intl.NumberFormat('00', localeName);
+    } else if (intl.NumberFormat.localeExists(locale.languageCode)) {
+      decimalFormat = intl.NumberFormat.decimalPattern(locale.languageCode);
+      twoDigitZeroPaddedFormat = intl.NumberFormat('00', locale.languageCode);
+    } else {
+      decimalFormat = intl.NumberFormat.decimalPattern();
+      twoDigitZeroPaddedFormat = intl.NumberFormat('00');
+    }
+
+    return SynchronousFuture<MaterialLocalizations>(
+      _AmPmMaterialLocalizationEsUs(
+        fullYearFormat: fullYearFormat,
+        compactDateFormat: compactDateFormat,
+        shortDateFormat: shortDateFormat,
+        mediumDateFormat: mediumDateFormat,
+        longDateFormat: longDateFormat,
+        yearMonthFormat: yearMonthFormat,
+        shortMonthDayFormat: shortMonthDayFormat,
+        decimalFormat: decimalFormat,
+        twoDigitZeroPaddedFormat: twoDigitZeroPaddedFormat,
+      ),
+    );
+  }
+
+  @override
+  bool shouldReload(_AmPmMaterialLocalizationsDelegate old) => false;
 }

@@ -140,6 +140,8 @@ class RequestStatusChip extends StatelessWidget {
   final Color background;
   final Color foreground;
   final bool showLiveDot;
+  final IconData? icon;
+  final Color? iconColor;
 
   const RequestStatusChip({
     super.key,
@@ -147,6 +149,8 @@ class RequestStatusChip extends StatelessWidget {
     required this.background,
     required this.foreground,
     this.showLiveDot = false,
+    this.icon,
+    this.iconColor,
   });
 
   @override
@@ -163,6 +167,10 @@ class RequestStatusChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (icon != null) ...[
+            Icon(icon, color: iconColor ?? foreground, size: 16),
+            const SizedBox(width: 6),
+          ],
           if (showLiveDot) ...[
             _LiveDot(color: foreground),
             const SizedBox(width: 8),

@@ -27,6 +27,14 @@
     return value.isAfter(now ?? DateTime.now());
   }
 
+  static String formatDateOnly(String iso) {
+    final d = fromApi(iso);
+    final day = d.day.toString().padLeft(2, '0');
+    final month = d.month.toString().padLeft(2, '0');
+    final year = d.year.toString();
+    return '$day/$month/$year';
+  }
+
   static String formatScheduled(String iso) {
     final d = fromApi(iso);
     final day = d.day.toString().padLeft(2, '0');

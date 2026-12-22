@@ -36,6 +36,38 @@ void main() {
     });
   });
 
+  group('AppDate.formatDateOnly', () {
+    test('formatea solo la fecha en hora local', () {
+      final iso = DateTime(2026, 12, 20, 22, 30).toUtc().toIso8601String();
+      final local = DateTime.parse(iso).toLocal();
+      final expected =
+          '${local.day.toString().padLeft(2, '0')}/${local.month.toString().padLeft(2, '0')}/${local.year}';
+      expect(AppDate.formatDateOnly(iso), expected);
+    });
+
+    test('convierte UTC a local antes de tomar el día', () {
+      const iso = '2026-10-13T01:30:00Z';
+      final local = DateTime.parse(iso).toLocal();
+      final expected =
+          '${local.day.toString().padLeft(2, '0')}/${local.month.toString().padLeft(2, '0')}/${local.year}';
+      expect(AppDate.formatDateOnly(iso), expected);
+    });
+
+    test('usa la fecha local aunque el instante UTC caiga en otro día', () {
+      final lateLocal = DateTime(2026, 10, 12, 23, 30);
+      expect(
+        AppDate.formatDateOnly(lateLocal.toUtc().toIso8601String()),
+        '12/10/2026',
+      );
+
+      final yearEndLocal = DateTime(2026, 12, 31, 23, 30);
+      expect(
+        AppDate.formatDateOnly(yearEndLocal.toUtc().toIso8601String()),
+        '31/12/2026',
+      );
+    });
+  });
+
   group('AppDate.formatScheduled', () {
     test('formatea fecha y hora local con notación 12h', () {
       final iso = DateTime(2026, 12, 20, 22, 30).toUtc().toIso8601String();

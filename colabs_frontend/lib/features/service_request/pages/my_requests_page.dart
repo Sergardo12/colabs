@@ -16,6 +16,7 @@ import '../models/request_status_filter.dart';
 import '../models/service_request_model.dart';
 import 'widgets/accepted_request_card.dart';
 import 'widgets/cancel_service_dialog.dart';
+import 'widgets/completed_request_card.dart';
 import 'widgets/in_progress_request_card.dart';
 import 'widgets/rating_bottom_sheet.dart';
 import 'widgets/reload_service_dialog.dart';
@@ -367,6 +368,42 @@ class _MyRequestsPageState extends State<MyRequestsPage> {
                                   );
                                 }
 
+                                if (request.status == 'completed' &&
+                                    request.acceptedProposal != null) {
+                                  final acceptedProposal =
+                                      request.acceptedProposal!;
+                                  final rated =
+                                      state.ratedIds.contains(request.id);
+                                  return CompletedRequestCard(
+                                    collaboratorName:
+                                        acceptedProposal.colab.fullName,
+                                    collaboratorImage:
+                                        acceptedProposal.colab.imageProfile,
+                                    averageRating:
+                                        acceptedProposal.colab.averageRating,
+                                    category: request.occupation.name,
+                                    description: request.description,
+                                    completedAt: request.completionDate ??
+                                        request.scheduledAt ??
+                                        request.createdAt,
+                                    amountLabel: _formatSolesAmountFixed(
+                                      acceptedProposal.amount,
+                                    ),
+                                    rated: rated,
+                                    onOpenDetail: () => Navigator.pushNamed(
+                                      context,
+                                      AppRouter.myRequestDetail,
+                                      arguments: request,
+                                    ),
+                                    onRate: rated
+                                        ? null
+                                        : () => showRatingBottomSheet(
+                                              context,
+                                              request,
+                                            ),
+                                  );
+                                }
+
                                 return _ServiceRequestCard(
                                   request: request,
                                   conversation: _findConversation(
@@ -434,6 +471,12 @@ class _MyRequestsPageState extends State<MyRequestsPage> {
     final isInt = value % 1 == 0;
     final formatted = isInt ? value.toStringAsFixed(0) : value.toStringAsFixed(2);
     return 'S/ $formatted';
+  }
+
+  String _formatSolesAmountFixed(String rawAmount) {
+    final value = double.tryParse(rawAmount.replaceAll(',', '.').trim());
+    if (value == null) return 'S/ $rawAmount';
+    return 'S/ ${value.toStringAsFixed(2)}';
   }
 
   void _onAcceptProposal(BuildContext context, ProposalModel proposal) {

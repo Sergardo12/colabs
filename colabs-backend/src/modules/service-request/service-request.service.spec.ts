@@ -1,4 +1,4 @@
-﻿import { ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import { ServiceRequestService } from './service-request.service';
 import { ServiceRequest } from './entities/service-request.entity';
@@ -147,7 +147,7 @@ describe('ServiceRequestService.findCancelledWithColab', () => {
   });
 });
 
-describe('ServiceRequestService.create â€” Flujo A recipients', () => {
+describe('ServiceRequestService.create — Flujo A recipients', () => {
   const requesterId = 'user-requester';
   const occupationId = 'occ-1';
   const requestLat = -12.046;
@@ -315,7 +315,7 @@ describe('ServiceRequestService.create â€” Flujo A recipients', () => {
     expect(profileColabRepository.createQueryBuilder).not.toHaveBeenCalled();
   });
 
-  it('notifica al colaborador online dentro de 5 km con la ocupaciÃ³n', async () => {
+  it('notifica al colaborador online dentro de 5 km con la ocupación', async () => {
     redisService.findNearbyCollaborators.mockResolvedValue([near]);
 
     await createRequest();
@@ -337,7 +337,7 @@ describe('ServiceRequestService.create â€” Flujo A recipients', () => {
     );
   });
 
-  it('no notifica al colaborador online a mÃ¡s de 5 km', async () => {
+  it('no notifica al colaborador online a más de 5 km', async () => {
     redisService.findNearbyCollaborators.mockResolvedValue([near, far]);
 
     await createRequest();
@@ -358,7 +358,7 @@ describe('ServiceRequestService.create â€” Flujo A recipients', () => {
     expect(emittedUserIds()).not.toContain(requesterId);
   });
 
-  it('sin destinatarios no emite, no notifica y no consulta la ocupaciÃ³n', async () => {
+  it('sin destinatarios no emite, no notifica y no consulta la ocupación', async () => {
     redisService.findNearbyCollaborators.mockResolvedValue([]);
 
     await createRequest();
@@ -369,7 +369,7 @@ describe('ServiceRequestService.create â€” Flujo A recipients', () => {
     expect(profileColabRepository.createQueryBuilder).not.toHaveBeenCalled();
   });
 
-  it('un fallo al notificar no rompe la creaciÃ³n ni impide notificar a los demÃ¡s', async () => {
+  it('un fallo al notificar no rompe la creación ni impide notificar a los demás', async () => {
     redisService.findNearbyCollaborators.mockResolvedValue([near, near2]);
     notificationService.notify.mockImplementation((dto: NotifyDto) =>
       dto.userId === nearId
@@ -384,7 +384,7 @@ describe('ServiceRequestService.create â€” Flujo A recipients', () => {
     expect(emittedUserIds()).toEqual([nearId, near2Id]);
   });
 
-   it('guarda la ubicaciÃ³n con parÃ¡metros y una ubicaciÃ³n aproximada distinta', async () => {
+   it('guarda la ubicación con parámetros y una ubicación aproximada distinta', async () => {
     redisService.findNearbyCollaborators.mockResolvedValue([]);
 
     await createRequest();
@@ -406,7 +406,7 @@ describe('ServiceRequestService.create â€” Flujo A recipients', () => {
     );
   });
 
-  it('el payload del WebSocket no incluye la direcciÃ³n y usa coordenadas aproximadas', async () => {
+  it('el payload del WebSocket no incluye la dirección y usa coordenadas aproximadas', async () => {
     redisService.findNearbyCollaborators.mockResolvedValue([near]);
 
     await createRequest();
@@ -417,7 +417,7 @@ describe('ServiceRequestService.create â€” Flujo A recipients', () => {
     expect(payload.lng).not.toBe(requestLng);
   });
   
-   describe('Flujo C â€” solicitud directa', () => {
+   describe('Flujo C — solicitud directa', () => {
     const targetProfile = {
       id: 'pc-target',
       userId: 'user-target',
@@ -459,7 +459,7 @@ describe('ServiceRequestService.create â€” Flujo A recipients', () => {
       expect(serviceRequestRepository.save).not.toHaveBeenCalled();
     });
 
-    it('rechaza enviarse una solicitud a sÃ­ mismo', async () => {
+    it('rechaza enviarse una solicitud a sí mismo', async () => {
       profileColabRepository.findOne.mockResolvedValue({
         ...targetProfile,
         userId: requesterId,
@@ -469,7 +469,7 @@ describe('ServiceRequestService.create â€” Flujo A recipients', () => {
       expect(serviceRequestRepository.save).not.toHaveBeenCalled();
     });
 
-    it('rechaza una ocupaciÃ³n que el colaborador no ofrece', async () => {
+    it('rechaza una ocupación que el colaborador no ofrece', async () => {
       profileColabRepository.findOne.mockResolvedValue({
         ...targetProfile,
         occupations: [{ id: 'otra-ocupacion', name: 'Pintura' }],
@@ -707,11 +707,11 @@ describe('ServiceRequestService.findHistory', () => {
     await service.findHistory('colab-user');
     expect(conditions()).toContain('wp.profile_colab_id = :winnerColabId');
     expect(conditions()).toContain('wc.profile_colab_id = :winnerColabId');
-    // Una solicitud directa que el colaborador nunca aceptÃ³ no lo vuelve ganador
+    // Una solicitud directa que el colaborador nunca aceptó no lo vuelve ganador
     expect(conditions()).not.toContain('sr.profile_colab_id');
   });
 
-  it('excluye el Flujo B por conversaciÃ³n con post_id', async () => {
+  it('excluye el Flujo B por conversación con post_id', async () => {
     rawRows = [];
     await service.findHistory('viewer');
 
@@ -780,7 +780,7 @@ describe('ServiceRequestService.findHistory', () => {
   });
 });
 
-describe('ServiceRequestService.cancel â€” cancelled_by / cancelled_at', () => {
+describe('ServiceRequestService.cancel — cancelled_by / cancelled_at', () => {
   let service: ServiceRequestService;
   let request: any;
   let winner: { id: string } | null;
@@ -847,7 +847,7 @@ describe('ServiceRequestService.cancel â€” cancelled_by / cancelled_at', ()
     );
   });
 
-  it('marca demandante cuando cancela el dueÃ±o', async () => {
+  it('marca demandante cuando cancela el dueño', async () => {
     await service.cancel('sr-1', 'owner');
 
     expect(savedEntity.status).toBe(ServiceRequestStatus.CANCELLED);
@@ -868,7 +868,7 @@ describe('ServiceRequestService.cancel â€” cancelled_by / cancelled_at', ()
     expect(savedEntity.cancelledAt).toBeInstanceOf(Date);
   });
 
-  it('rechaza a un no-dueÃ±o que no es el colaborador ganador', async () => {
+  it('rechaza a un no-dueño que no es el colaborador ganador', async () => {
     winner = null;
     profileColabRepository.findOne.mockResolvedValue({
       id: 'pc-x',
@@ -880,7 +880,7 @@ describe('ServiceRequestService.cancel â€” cancelled_by / cancelled_at', ()
     );
     expect(savedEntity).toBeNull();
   });
-   it('consulta el ganador por propuesta aceptada o conversaciÃ³n de post aceptada', async () => {
+   it('consulta el ganador por propuesta aceptada o conversación de post aceptada', async () => {
     winner = { id: 'sr-1' };
     profileColabRepository.findOne.mockResolvedValue({
       id: 'pc-1',
@@ -964,7 +964,7 @@ describe('ServiceRequestService.updateStatus', () => {
     expect(serviceRequestRepository.save).not.toHaveBeenCalled();
   });
 
-  it('rechaza a un usuario que no es el dueÃ±o', async () => {
+  it('rechaza a un usuario que no es el dueño', async () => {
     await expect(
       service.updateStatus('sr-1', 'intruso', {
         status: ServiceRequestStatus.CANCELLED,
@@ -974,7 +974,7 @@ describe('ServiceRequestService.updateStatus', () => {
   });
 });
 
-describe('ServiceRequestService.findOne â€” autorizaciÃ³n', () => {
+describe('ServiceRequestService.findOne — autorización', () => {
   let service: ServiceRequestService;
   let request: any;
   let profile: any;
@@ -1027,7 +1027,7 @@ describe('ServiceRequestService.findOne â€” autorizaciÃ³n', () => {
           Promise.resolve({
             id: 'owner',
             name: 'Ana',
-            lastName: 'PÃ©rez',
+            lastName: 'Pérez',
             imageProfile: null,
           }),
         ),
@@ -1044,7 +1044,7 @@ describe('ServiceRequestService.findOne â€” autorizaciÃ³n', () => {
     );
   });
 
-  it('el dueÃ±o ve la solicitud con la direcciÃ³n exacta', async () => {
+  it('el dueño ve la solicitud con la dirección exacta', async () => {
     const result: any = await service.findOne('sr-1', 'owner');
 
     expect(result.direction).toBe('Av. Larco 420');
@@ -1054,12 +1054,12 @@ describe('ServiceRequestService.findOne â€” autorizaciÃ³n', () => {
   it('un usuario sin perfil de colaborador recibe 404', async () => {
     profile = null;
 
-    await expect(service.findOne('sr-1', 'extraÃ±o')).rejects.toBeInstanceOf(
+    await expect(service.findOne('sr-1', 'extraño')).rejects.toBeInstanceOf(
       NotFoundException,
     );
   });
 
-  it('un colaborador de otra ocupaciÃ³n recibe 404', async () => {
+  it('un colaborador de otra ocupación recibe 404', async () => {
     profile.occupations = [{ id: 'otra' }];
 
     await expect(service.findOne('sr-1', 'colab')).rejects.toBeInstanceOf(
@@ -1067,7 +1067,7 @@ describe('ServiceRequestService.findOne â€” autorizaciÃ³n', () => {
     );
   });
 
-  it('una solicitud abierta a mÃ¡s de 5 km recibe 404', async () => {
+  it('una solicitud abierta a más de 5 km recibe 404', async () => {
     distanceKm = 6;
 
     await expect(service.findOne('sr-1', 'colab')).rejects.toBeInstanceOf(
@@ -1075,7 +1075,7 @@ describe('ServiceRequestService.findOne â€” autorizaciÃ³n', () => {
     );
   });
 
-  it('una solicitud abierta cercana de su ocupaciÃ³n se ve sin direcciÃ³n exacta', async () => {
+  it('una solicitud abierta cercana de su ocupación se ve sin dirección exacta', async () => {
     const result: any = await service.findOne('sr-1', 'colab');
 
     expect(result.direction).toBeNull();
@@ -1095,7 +1095,7 @@ describe('ServiceRequestService.findOne â€” autorizaciÃ³n', () => {
     );
   });
 
-  it('el destinatario de una solicitud directa la ve sin direcciÃ³n, aunque estÃ© lejos', async () => {
+  it('el destinatario de una solicitud directa la ve sin dirección, aunque esté lejos', async () => {
     request.profileColabId = 'pc-1';
     distanceKm = 30;
 
@@ -1108,7 +1108,7 @@ describe('ServiceRequestService.findOne â€” autorizaciÃ³n', () => {
     });
   });
 
-  it('el ganador ve la direcciÃ³n exacta', async () => {
+  it('el ganador ve la dirección exacta', async () => {
     request.status = ServiceRequestStatus.ACCEPTED;
     winner = true;
 
@@ -1137,7 +1137,7 @@ describe('ServiceRequestService.findMyRequests', () => {
     return qb;
   };
 
-  it('agrega averageRating legacy por profileColabId Ãºnico y mantiene el contrato', async () => {
+  it('agrega averageRating legacy por profileColabId único y mantiene el contrato', async () => {
     const requests = [
       {
         id: 'sr-1',

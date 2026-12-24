@@ -1,4 +1,4 @@
-﻿import 'package:dio/dio.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -129,13 +129,13 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
   void _onSubmit() {
     if (_directionCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ingresa la direcciÃƒÆ’Ã‚Â³n')),
+        const SnackBar(content: Text('Ingresa la dirección')),
       );
       return;
     }
     if (_descCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Describe quÃƒÆ’Ã‚Â© necesitas')),
+        const SnackBar(content: Text('Describe qué necesitas')),
       );
       return;
     }
@@ -164,7 +164,7 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
           Navigator.pop(context);
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content:         Text('Ãƒâ€šÃ‚Â¡Solicitud enviada al colaborador! ÃƒÂ°Ã…Â¸Ã…Â½Ã¢â‚¬Â°'),
+              content:         Text('¡Solicitud enviada al colaborador! 🎉'),
               backgroundColor: Color(0xFF4CAF50),
             ),
           );
@@ -244,7 +244,7 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
               ),
             ),
 
-            // Pin fijo en centro â€” solo en modo solicitud
+            // Pin fijo en centro — solo en modo solicitud
             if (_isRequestMode)
               Positioned.fill(
                 child: IgnorePointer(
@@ -406,7 +406,7 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
                               controller: _directionCtrl,
                               onChanged:  _onDirectionChanged,
                               decoration: InputDecoration(
-                                hintText:   'DirecciÃƒÆ’Ã‚Â³n del servicio',
+                                hintText:   'Dirección del servicio',
                                 prefixIcon: const Icon(
                                     Icons.location_on_outlined),
                                 suffixIcon: _loadingAddress
@@ -427,12 +427,12 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
                               controller: _descCtrl,
                               maxLines:   2,
                               decoration: const InputDecoration(
-                                hintText: 'Describe quÃƒÆ’Ã‚Â© necesitas',
+                                hintText: 'Describe qué necesitas',
                               ),
                             ),
                             const SizedBox(height: AppSizes.paddingS),
                             Text(
-                              'El precio final puede variar segÃƒÆ’Ã‚Âºn el alcance del trabajo',
+                              'El precio final puede variar según el alcance del trabajo',
                               style: TextStyle(
                                 color:    context.colors.textSecondary,
                                 fontSize: 11,

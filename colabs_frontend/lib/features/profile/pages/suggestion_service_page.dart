@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/constants/app_colors.dart';
@@ -76,7 +76,7 @@ class _SuggestionServiceViewState extends State<_SuggestionServiceView>
         ..hideCurrentSnackBar()
         ..showSnackBar(
           const SnackBar(
-            content: Text('Â¡Gracias por tu sugerencia!'),
+            content: Text('¡Gracias por tu sugerencia!'),
             backgroundColor: Color(0xFF4CAF50),
           ),
         );
@@ -111,7 +111,7 @@ class _SuggestionServiceViewState extends State<_SuggestionServiceView>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Â¿QuÃ© servicio le gustarÃ­a encontrar?',
+                  '¿Qué servicio le gustaría encontrar?',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
@@ -119,7 +119,7 @@ class _SuggestionServiceViewState extends State<_SuggestionServiceView>
                 ),
                 const SizedBox(height: AppSizes.paddingS),
                 Text(
-                  'CuÇ¸ntanos quÇ¸ servicio buscas y no encontraste en Colabs.',
+                  'Cuéntanos qué servicio buscas y no encontraste en Colabs.',
                   style: TextStyle(color: context.colors.textSecondary),
                 ),
                 const SizedBox(height: AppSizes.paddingXL),
@@ -133,12 +133,12 @@ class _SuggestionServiceViewState extends State<_SuggestionServiceView>
                     ),
                   ],
                   decoration: const InputDecoration(
-                    hintText: 'Ej: Servicio de fotografÃ­a para eventos...',
+                    hintText: 'Ej: Servicio de fotografía para eventos...',
                   ),
                 ),
                 const SizedBox(height: AppSizes.paddingS),
                 Text(
-                  'M��nimo 3 caracteres y mǭximo 500.',
+                  'Mínimo 3 caracteres y máximo 500.',
                   style: TextStyle(
                     color: context.colors.textSecondary,
                     fontSize: AppSizes.fontS,

@@ -192,7 +192,7 @@ class _MyRequestsPageState extends State<MyRequestsPage> {
                               ),
                               const SizedBox(height: AppSizes.paddingM),
                               Text(
-                                'No tienes solicitudes aÃƒÂºn',
+                                'No tienes solicitudes aún',
                                 style: TextStyle(
                                   color: context.colors.textSecondary,
                                 ),
@@ -813,7 +813,7 @@ class _ProposalsBadge extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           Text(
-            count == 1 ? '1 cotizaciÃƒÂ³n' : '$count cotizaciones',
+            count == 1 ? '1 cotización' : ' cotizaciones',
             style: TextStyle(
               color: context.colors.primary,
               fontSize: AppSizes.fontS,

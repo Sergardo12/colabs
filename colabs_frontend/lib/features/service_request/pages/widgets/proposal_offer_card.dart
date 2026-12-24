@@ -78,7 +78,7 @@ class ProposalOfferCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        const Icon(Icons.star, color: Colors.amber, size: 16),
+                        Icon(Icons.star, color: colors.chipText, size: 16),
                         const SizedBox(width: 4),
                         Flexible(
                           child: Text(

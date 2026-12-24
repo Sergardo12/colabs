@@ -1,8 +1,10 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/utils/date_utils.dart';
 import '../bloc/service_request_bloc.dart';
@@ -127,13 +129,13 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
   void _onSubmit() {
     if (_directionCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ingresa la direcciÃƒÂ³n')),
+        const SnackBar(content: Text('Ingresa la dirección')),
       );
       return;
     }
     if (_descCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Describe quÃƒÂ© necesitas')),
+        const SnackBar(content: Text('Describe qué necesitas')),
       );
       return;
     }
@@ -162,7 +164,7 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
           Navigator.pop(context);
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content:         Text('Ã‚Â¡Solicitud enviada al colaborador! Ã°Å¸Å½â€°'),
+              content:         Text('¡Solicitud enviada al colaborador! 🎉'),
               backgroundColor: Color(0xFF4CAF50),
             ),
           );
@@ -179,8 +181,12 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Detalle del servicio'),
-          backgroundColor: Colors.transparent,
+          backgroundColor: context.colors.surface,
+          foregroundColor: context.colors.textPrimary,
           elevation:       0,
+          systemOverlayStyle: Theme.of(context).brightness == Brightness.dark
+              ? SystemUiOverlayStyle.light
+              : SystemUiOverlayStyle.dark,
         ),
         extendBodyBehindAppBar: true,
         body: Stack(
@@ -226,9 +232,9 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
                           point:  _pinLocation,
                           width:  40,
                           height: 40,
-                          child:  const Icon(
+                          child:  Icon(
                             Icons.location_pin,
-                            color: Color(0xFFFF6200),
+                            color: context.colors.primary,
                             size:  40,
                           ),
                         ),
@@ -238,15 +244,15 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
               ),
             ),
 
-            // Pin fijo en centro Ã¢â‚¬â€ solo en modo solicitud
+            // Pin fijo en centro — solo en modo solicitud
             if (_isRequestMode)
-              const Positioned.fill(
+              Positioned.fill(
                 child: IgnorePointer(
                   child: Align(
-                    alignment: Alignment(0, -0.3),
+                    alignment: const Alignment(0, -0.3),
                     child: Icon(
                       Icons.location_pin,
-                      color: Color(0xFFFF6200),
+                      color: context.colors.primary,
                       size:  48,
                     ),
                   ),
@@ -259,12 +265,12 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
               right:  0,
               bottom: 0,
               child: Container(
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.vertical(
+                decoration: BoxDecoration(
+                  color: context.colors.surface,
+                  borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(20),
                   ),
-                  boxShadow: [
+                  boxShadow: const [
                     BoxShadow(
                       color:      Color(0x1A000000),
                       blurRadius: 20,
@@ -293,7 +299,8 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
                               width:  40,
                               height: 4,
                               decoration: BoxDecoration(
-                                color: Colors.grey.withValues(alpha: 0.3),
+                                color: context.colors.textSecondary
+                                    .withValues(alpha: 0.3),
                                 borderRadius: BorderRadius.circular(2),
                               ),
                             ),
@@ -306,14 +313,14 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
                               children: [
                                 CircleAvatar(
                                   radius:           24,
-                                  backgroundColor:   const Color(0xFFFF6200)
+                                  backgroundColor:   context.colors.primary
                                       .withValues(alpha: 0.1),
                                   backgroundImage:   colab.imageProfile != null
                                       ? NetworkImage(colab.imageProfile!)
                                       : null,
                                   child: colab.imageProfile == null
-                                      ? const Icon(Icons.person,
-                                          color: Color(0xFFFF6200), size: 24)
+                                      ? Icon(Icons.person,
+                                          color: context.colors.primary, size: 24)
                                       : null,
                                 ),
                                 const SizedBox(width: AppSizes.paddingM),
@@ -331,8 +338,8 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
                                       ),
                                       Text(
                                         widget.request.occupation.name,
-                                        style: const TextStyle(
-                                          color:    Color(0xFFFF6200),
+                                        style: TextStyle(
+                                          color:    context.colors.primary,
                                           fontSize: 13,
                                         ),
                                       ),
@@ -342,10 +349,10 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
                                 if (widget.request.acceptedProposal != null)
                                   Text(
                                     'S/. ${widget.request.acceptedProposal!.amount}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize:   15,
                                       fontWeight: FontWeight.bold,
-                                      color:      Color(0xFFFF6200),
+                                      color:      context.colors.primary,
                                     ),
                                   ),
                               ],
@@ -399,7 +406,7 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
                               controller: _directionCtrl,
                               onChanged:  _onDirectionChanged,
                               decoration: InputDecoration(
-                                hintText:   'DirecciÃƒÂ³n del servicio',
+                                hintText:   'Dirección del servicio',
                                 prefixIcon: const Icon(
                                     Icons.location_on_outlined),
                                 suffixIcon: _loadingAddress
@@ -420,14 +427,14 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
                               controller: _descCtrl,
                               maxLines:   2,
                               decoration: const InputDecoration(
-                                hintText: 'Describe quÃƒÂ© necesitas',
+                                hintText: 'Describe qué necesitas',
                               ),
                             ),
                             const SizedBox(height: AppSizes.paddingS),
-                            const Text(
-                              'El precio final puede variar segÃƒÂºn el alcance del trabajo',
+                            Text(
+                              'El precio final puede variar según el alcance del trabajo',
                               style: TextStyle(
-                                color:    Color(0xFF6B7280),
+                                color:    context.colors.textSecondary,
                                 fontSize: 11,
                               ),
                               textAlign: TextAlign.center,
@@ -449,20 +456,28 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
                                     builder: (context, state) {
                                       final isLoading =
                                           state is ServiceRequestCreating;
-                                      return ElevatedButton(
-                                        onPressed:
-                                            isLoading ? null : _onSubmit,
-                                        child: isLoading
-                                            ? const SizedBox(
-                                                width:  20,
-                                                height: 20,
-                                                child: CircularProgressIndicator(
-                                                  strokeWidth: 2,
-                                                  color: Colors.white,
-                                                ),
-                                              )
-                                            : const Text('Enviar solicitud'),
-                                      );
+                                        return ElevatedButton(
+                                          onPressed:
+                                              isLoading ? null : _onSubmit,
+                                          style: ElevatedButton.styleFrom(
+                                            disabledBackgroundColor: isLoading
+                                                ? context.colors.primary
+                                                : null,
+                                            disabledForegroundColor: isLoading
+                                                ? context.colors.white
+                                                : null,
+                                          ),
+                                          child: isLoading
+                                              ? const SizedBox(
+                                                  width:  20,
+                                                  height: 20,
+                                                  child: CircularProgressIndicator(
+                                                    strokeWidth: 2,
+                                                    color: Colors.white,
+                                                  ),
+                                                )
+                                              : const Text('Enviar solicitud'),
+                                        );
                                     },
                                   ),
                                 ),
@@ -494,10 +509,13 @@ class _DetailRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, color: const Color(0xFFFF6200), size: 18),
+        Icon(icon, color: context.colors.primary, size: 18),
         const SizedBox(width: AppSizes.paddingS),
         Expanded(
-          child: Text(value, style: const TextStyle(fontSize: 13)),
+          child: Text(
+            value,
+            style: TextStyle(fontSize: 13, color: context.colors.textPrimary),
+          ),
         ),
       ],
     );

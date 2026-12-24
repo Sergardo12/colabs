@@ -66,9 +66,9 @@ class InProgressRequestCard extends StatelessWidget {
             label: 'Abrir Chat',
             icon: Icons.chat_bubble_outline,
             background:
-                chatEnabled ? colors.primary : colors.primary.withValues(alpha: 0.45),
+                chatEnabled ? colors.primary : colors.rejectAction,
             foreground:
-                chatEnabled ? colors.white : colors.white.withValues(alpha: 0.85),
+                chatEnabled ? colors.white : colors.rejectActionForeground,
             onTap: onChat,
             expand: false,
           ),

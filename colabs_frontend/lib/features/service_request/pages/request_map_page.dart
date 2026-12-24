@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
+import '../../../core/constants/app_colors.dart';
 import '../../profile/models/occupation_model.dart';
 import '../bloc/request_map_bloc.dart';
 import '../bloc/request_map_event.dart';
@@ -201,7 +202,7 @@ class _RequestMapPageState extends State<RequestMapPage> {
           Container(
             width: 40, height: 4,
             decoration: BoxDecoration(
-              color: Colors.grey.withOpacity(0.3),
+              color: context.colors.textSecondary.withValues(alpha: 0.3),
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -229,7 +230,7 @@ class _RequestMapPageState extends State<RequestMapPage> {
                         leading: const Icon(Icons.build_outlined, size: 20),
                         title: Text(o.name),
                         trailing: _selectedOccupation?.id == o.id
-                            ? const Icon(Icons.check, color: Color(0xFFFF6200))
+                            ? Icon(Icons.check, color: context.colors.primary)
                             : null,
                         onTap: () {
                           setState(() => _selectedOccupation = o);
@@ -377,10 +378,10 @@ class _RequestMapPageState extends State<RequestMapPage> {
               child: FloatingActionButton.small(
                 heroTag:         'location',
                 onPressed:       _getCurrentLocation,
-                backgroundColor: Colors.white,
-                child: const Icon(
+                backgroundColor: context.colors.surface,
+                child: Icon(
                   Icons.my_location,
-                  color: Color(0xFFFF6200),
+                  color: context.colors.primary,
                 ),
               ),
             ),
@@ -391,12 +392,12 @@ class _RequestMapPageState extends State<RequestMapPage> {
               right:  0,
               bottom: 0,
               child: Container(
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.vertical(
+                decoration: BoxDecoration(
+                  color: context.colors.surface,
+                  borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(20),
                   ),
-                  boxShadow: [
+                  boxShadow: const [
                     BoxShadow(
                       color:      Color(0x1A000000),
                       blurRadius: 20,
@@ -424,7 +425,8 @@ class _RequestMapPageState extends State<RequestMapPage> {
                             width:  40,
                             height: 4,
                             decoration: BoxDecoration(
-                              color:        Colors.grey.withOpacity(0.3),
+                              color:        context.colors.textSecondary
+                                  .withValues(alpha: 0.3),
                               borderRadius: BorderRadius.circular(2),
                             ),
                           ),
@@ -440,13 +442,13 @@ class _RequestMapPageState extends State<RequestMapPage> {
                               vertical:   14,
                             ),
                             decoration: BoxDecoration(
-                              color:        const Color(0xFFF5F7FA),
+                              color:        context.colors.quotePanelBackground,
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Row(
                               children: [
-                                const Icon(Icons.build_outlined,
-                                      color: Color(0xFF6B7280)),
+                                Icon(Icons.build_outlined,
+                                      color: context.colors.textSecondary),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Text(
@@ -454,14 +456,14 @@ class _RequestMapPageState extends State<RequestMapPage> {
                                         '¿Qué servicio necesitas?',
                                     style: TextStyle(
                                       color: _selectedOccupation != null
-                                          ? const Color(0xFF1A1A2E)
-                                          : const Color(0xFF6B7280),
+                                          ? context.colors.textPrimary
+                                          : context.colors.textSecondary,
                                       fontSize: 14,
                                     ),
                                   ),
                                 ),
-                                const Icon(Icons.keyboard_arrow_down,
-                                      color: Color(0xFF6B7280)),
+                                Icon(Icons.keyboard_arrow_down,
+                                      color: context.colors.textSecondary),
                               ],
                             ),
                           ),
@@ -496,7 +498,7 @@ class _RequestMapPageState extends State<RequestMapPage> {
                                 constraints:
                                     const BoxConstraints(maxHeight: 150),
                                 decoration: BoxDecoration(
-                                  color:        Colors.white,
+                                  color:        context.colors.surface,
                                   borderRadius: BorderRadius.circular(8),
                                   boxShadow: [
                                     BoxShadow(
@@ -514,14 +516,18 @@ class _RequestMapPageState extends State<RequestMapPage> {
                                     return Material(
                                       color: Colors.transparent,
                                       child: ListTile(
-                                        leading: const Icon(
+                                        leading: Icon(
                                             Icons.location_on_outlined,
+                                            color: context.colors.textSecondary,
                                             size: 18),
                                         title: Text(
                                           suggestion['display_name'] as String,
                                           maxLines: 2,
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(fontSize: 13),
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            color: context.colors.textPrimary,
+                                          ),
                                         ),
                                         onTap: () =>
                                             _onSuggestionTap(suggestion),
@@ -545,10 +551,10 @@ class _RequestMapPageState extends State<RequestMapPage> {
                         const SizedBox(height: 6),
 
                         // Disclaimer
-                        const Text(
+                        Text(
                           'El precio final puede variar según el alcance del trabajo',
                           style: TextStyle(
-                            color:    Color(0xFF6B7280),
+                            color:    context.colors.textSecondary,
                             fontSize: 11,
                           ),
                           textAlign: TextAlign.center,
@@ -563,6 +569,14 @@ class _RequestMapPageState extends State<RequestMapPage> {
                               width: double.infinity,
                               child: ElevatedButton(
                                 onPressed: isLoading ? null : _onSubmit,
+                                style: ElevatedButton.styleFrom(
+                                  disabledBackgroundColor: isLoading
+                                      ? context.colors.primary
+                                      : null,
+                                  disabledForegroundColor: isLoading
+                                      ? context.colors.white
+                                      : null,
+                                ),
                                 child: isLoading
                                     ? const SizedBox(
                                         width:  20,
@@ -588,10 +602,14 @@ class _RequestMapPageState extends State<RequestMapPage> {
 
             // Loading de ubicación
             if (_loadingLocation)
-              const Positioned.fill(
+              Positioned.fill(
                 child: ColoredBox(
-                  color: Color(0x80FFFFFF),
-                  child: Center(child: CircularProgressIndicator()),
+                  color: context.colors.surface.withValues(alpha: 0.8),
+                  child: Center(
+                    child: CircularProgressIndicator(
+                      color: context.colors.primary,
+                    ),
+                  ),
                 ),
               ),
           ],

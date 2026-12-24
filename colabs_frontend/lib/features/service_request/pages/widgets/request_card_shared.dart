@@ -101,7 +101,7 @@ class RequestCollaboratorHeader extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  const Icon(Icons.star, color: Colors.amber, size: 16),
+                  Icon(Icons.star, color: colors.chipText, size: 16),
                   const SizedBox(width: 2),
                   Text(
                     ratingText,

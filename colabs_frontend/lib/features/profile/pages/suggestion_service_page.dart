@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../bloc/suggestion_service_bloc.dart';
 import '../bloc/suggestion_service_event.dart';
@@ -117,9 +118,9 @@ class _SuggestionServiceViewState extends State<_SuggestionServiceView>
                   ),
                 ),
                 const SizedBox(height: AppSizes.paddingS),
-                const Text(
+                Text(
                   'Cuéntanos qué servicio buscas y no encontraste en Colabs.',
-                  style: TextStyle(color: Color(0xFF6B7280)),
+                  style: TextStyle(color: context.colors.textSecondary),
                 ),
                 const SizedBox(height: AppSizes.paddingXL),
                 TextField(
@@ -136,10 +137,10 @@ class _SuggestionServiceViewState extends State<_SuggestionServiceView>
                   ),
                 ),
                 const SizedBox(height: AppSizes.paddingS),
-                const Text(
+                Text(
                   'Mínimo 3 caracteres y máximo 500.',
                   style: TextStyle(
-                    color: Color(0xFF6B7280),
+                    color: context.colors.textSecondary,
                     fontSize: AppSizes.fontS,
                   ),
                 ),
@@ -280,3 +281,5 @@ String _formatCooldown(int seconds) {
   return '${minutes.toString().padLeft(2, '0')}:'
       '${remainingSeconds.toString().padLeft(2, '0')}';
 }
+
+

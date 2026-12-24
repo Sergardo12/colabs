@@ -59,7 +59,7 @@ class ProfileStatsCard extends StatelessWidget {
                   size: 22,
                   color: selectedIndex == 1
                       ? context.colors.primary
-                      : AppChartColors.star,
+                      : context.colors.chipText,
                 ),
                 labelMuted: stats.totalReviews == 0,
               ),

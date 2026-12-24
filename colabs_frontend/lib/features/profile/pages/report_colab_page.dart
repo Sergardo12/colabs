@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../service_request/models/reportable_service_model.dart';
 import '../bloc/report_colab_bloc.dart';
@@ -134,6 +135,14 @@ class _ReportColabPageState extends State<ReportColabPage> {
                               _reason.trim().isEmpty)
                           ? null
                           : _submit,
+                      style: ElevatedButton.styleFrom(
+                        disabledBackgroundColor: state.isSubmitting
+                            ? context.colors.primary
+                            : null,
+                        disabledForegroundColor: state.isSubmitting
+                            ? context.colors.white
+                            : null,
+                      ),
                       child: state.isSubmitting
                           ? const SizedBox(
                               width: 20,
@@ -179,9 +188,9 @@ class _ReportColabPageState extends State<ReportColabPage> {
     }
 
     if (state.services.isEmpty) {
-      return const Text(
+      return Text(
         'No tienes servicios cancelados con colaborador asignado.',
-        style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+        style: TextStyle(fontSize: 13, color: context.colors.textSecondary),
       );
     }
 
@@ -223,29 +232,30 @@ class _RequestTile extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       leading: CircleAvatar(
         backgroundColor: isSelected
-            ? const Color(0xFFFF6200)
-            : Color(0xFFFF6200).withValues(alpha: 0.1),
+            ? context.colors.primary
+            : context.colors.primary.withValues(alpha: 0.1),
         child: Icon(
           Icons.build_outlined,
-          color: isSelected ? Colors.white : const Color(0xFFFF6200),
+          color: isSelected ? context.colors.white : context.colors.primary,
           size: 18,
         ),
       ),
       title: Text(
         request.occupation.name,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w500,
+          color: context.colors.textPrimary,
         ),
       ),
       subtitle: Text(
         request.description,
-        style: const TextStyle(fontSize: 12),
+        style: TextStyle(fontSize: 12, color: context.colors.textSecondary),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
       trailing: isSelected
-          ? const Icon(Icons.check_circle, color: Color(0xFFFF6200))
+          ? Icon(Icons.check_circle, color: context.colors.primary)
           : null,
       onTap: onTap,
     );

@@ -39,7 +39,7 @@ class RatingSummaryCard extends StatelessWidget {
               children: [
                 Icon(
                   Icons.star_rounded,
-                  color: AppChartColors.star,
+                  color: context.colors.chipText,
                   size: AppSizes.fontXXL,
                 ),
                 const SizedBox(width: AppSizes.paddingXS),

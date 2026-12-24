@@ -109,7 +109,7 @@ class ColabCard extends StatelessWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.star_rounded, color: Colors.amber, size: 16),
+                      Icon(Icons.star_rounded, color: context.colors.chipText, size: 16),
                       const SizedBox(width: 2),
                       Text(
                         colab.avgRating.toStringAsFixed(1),

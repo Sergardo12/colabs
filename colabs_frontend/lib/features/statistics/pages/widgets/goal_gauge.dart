@@ -60,14 +60,18 @@ class _GoalGaugeState extends State<GoalGauge>
         builder: (context, _) {
           final animatedPercent = _animation.value * widget.percent;
           final percent = animatedPercent.round();
-          return Stack(
-            alignment: Alignment.bottomCenter,
-            children: [
-              Positioned.fill(
-                child: CustomPaint(
-                  painter: _GoalGaugePainter(percent: animatedPercent),
-                ),
-              ),
+              return Stack(
+                alignment: Alignment.bottomCenter,
+                children: [
+                  Positioned.fill(
+                    child: CustomPaint(
+                      painter: _GoalGaugePainter(
+                        percent: animatedPercent,
+                        trackColor: context.colors.quotePanelBorder,
+                        progressColor: AppChartColors.gaugeProgress,
+                      ),
+                    ),
+                  ),
               Positioned(
                 bottom: AppSizes.paddingS,
                 child: Text(
@@ -89,8 +93,14 @@ class _GoalGaugeState extends State<GoalGauge>
 
 class _GoalGaugePainter extends CustomPainter {
   final double percent;
+  final Color trackColor;
+  final Color progressColor;
 
-  const _GoalGaugePainter({required this.percent});
+  const _GoalGaugePainter({
+    required this.percent,
+    required this.trackColor,
+    required this.progressColor,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -105,13 +115,13 @@ class _GoalGaugePainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth
       ..strokeCap = StrokeCap.round
-      ..color = AppChartColors.gaugeTrack;
+      ..color = trackColor;
 
     final progressPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth
       ..strokeCap = StrokeCap.round
-      ..color = AppChartColors.gaugeProgress;
+      ..color = progressColor;
 
     canvas.drawArc(rect, math.pi, math.pi, false, trackPaint);
     final sweepAngle = goalGaugeSweepAngle(percent);
@@ -122,5 +132,7 @@ class _GoalGaugePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _GoalGaugePainter oldDelegate) =>
-      oldDelegate.percent != percent;
+      oldDelegate.percent != percent ||
+      oldDelegate.trackColor != trackColor ||
+      oldDelegate.progressColor != progressColor;
 }

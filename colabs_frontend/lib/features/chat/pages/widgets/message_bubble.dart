@@ -117,7 +117,7 @@ class MessageBubble extends StatelessWidget {
                           ),
                           child: Text(
                             isOfferAccepted
-                                ? 'Oferta aceptada âœ“'
+                                ? 'Oferta aceptada ✓'
                                 : 'Aceptar oferta',
                             style: const TextStyle(
                               color:      Colors.white,
@@ -174,7 +174,7 @@ class MessageBubble extends StatelessWidget {
                         : Icons.done,
                     size:  12,
                     color: message.isRead
-                        ? Colors.lightBlueAccent
+                        ? context.colors.white
                         : context.colors.white.withOpacity(0.7),
                   ),
                 ],
@@ -242,7 +242,7 @@ class _QuoteCard extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               Text(
-                'CotizaciÃ³n: S/ ${amount.toStringAsFixed(2)}',
+                'Cotización: S/ ',
                 style: TextStyle(
                   color:      isMe ? context.colors.white : context.colors.primary,
                   fontSize:   AppSizes.fontS,
@@ -273,7 +273,7 @@ class _QuoteCard extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              'La solicitud pasarÃ¡ a "En proceso" al aceptar.',
+              'La solicitud pasará a "En proceso" al aceptar.',
               style: TextStyle(
                 color:    isMe
                     ? context.colors.white.withOpacity(0.7)
@@ -286,10 +286,10 @@ class _QuoteCard extends StatelessWidget {
               padding: const EdgeInsets.only(top: 2),
               child: Text(
                 accepted
-                    ? 'CotizaciÃ³n aceptada âœ“'
+                    ? 'Cotización aceptada ✓'
                     : rejected
-                        ? 'CotizaciÃ³n rechazada'
-                        : 'CotizaciÃ³n reemplazada',
+                        ? 'Cotización rechazada'
+                        : 'Cotización reemplazada',
                 style: TextStyle(
                   color:    accepted
                       ? const Color(0xFF4CAF50)

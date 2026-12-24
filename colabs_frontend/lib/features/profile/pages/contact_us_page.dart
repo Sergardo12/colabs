@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../data/support_repository.dart';
 
@@ -81,6 +82,12 @@ class _ContactUsPageState extends State<ContactUsPage> {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: _loading ? null : _onSubmit,
+                style: ElevatedButton.styleFrom(
+                  disabledBackgroundColor:
+                      _loading ? context.colors.primary : null,
+                  disabledForegroundColor:
+                      _loading ? context.colors.white : null,
+                ),
                 child: _loading
                     ? const SizedBox(
                         width: 20, height: 20,

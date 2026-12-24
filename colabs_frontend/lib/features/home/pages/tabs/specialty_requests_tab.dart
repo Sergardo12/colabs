@@ -963,6 +963,10 @@ class _PriceProposalDialogState extends State<_PriceProposalDialog> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: context.colors.primary,
                           foregroundColor: Colors.white,
+                          disabledBackgroundColor:
+                              sending ? context.colors.primary : null,
+                          disabledForegroundColor:
+                              sending ? context.colors.white : null,
                           minimumSize: const Size.fromHeight(
                             AppSizes.buttonHeight,
                           ),

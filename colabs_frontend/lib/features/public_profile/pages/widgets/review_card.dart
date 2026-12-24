@@ -97,7 +97,7 @@ class ReviewCard extends StatelessWidget {
                 return Icon(
                   filled ? Icons.star : Icons.star_border,
                   color: filled
-                      ? const Color(0xFFF9A825)
+                      ? context.colors.chipText
                       : context.colors.textSecondary,
                   size: 18,
                 );

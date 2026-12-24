@@ -317,6 +317,16 @@ class _EditColabProfilePageState extends State<EditColabProfilePage> {
                 onPressed: state is EditColabProfileSubmitting
                     ? null
                     : _onSubmit,
+                style: ElevatedButton.styleFrom(
+                  disabledBackgroundColor:
+                      state is EditColabProfileSubmitting
+                          ? context.colors.primary
+                          : null,
+                  disabledForegroundColor:
+                      state is EditColabProfileSubmitting
+                          ? context.colors.white
+                          : null,
+                ),
                 child: state is EditColabProfileSubmitting
                     ? const SizedBox(
                         height: 20,

@@ -49,14 +49,14 @@ class ServicesRateCard extends StatelessWidget {
               ),
             )
           else ...[
-            Container(
-              width: AppSizes.pieSize,
-              height: AppSizes.pieSize,
-              padding: const EdgeInsets.all(1),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: context.colors.white,
-              ),
+              Container(
+                width: AppSizes.pieSize,
+                height: AppSizes.pieSize,
+                padding: const EdgeInsets.all(1),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: context.colors.surface,
+                ),
               child: PieChart(
                 PieChartData(
                   centerSpaceRadius: 0,

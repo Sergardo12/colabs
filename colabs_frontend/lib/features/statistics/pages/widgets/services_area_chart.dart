@@ -12,7 +12,6 @@ class ServicesAreaChart extends StatelessWidget {
 
   const ServicesAreaChart({super.key, required this.data});
 
-  static const Color _lineColor = Color.fromARGB(255, 255, 136, 0);
   static const double _lineWidth = 3.0;
   static const double _dotRadius = 2.5;
   static const Color _gridColor = Color.fromARGB(30, 108, 92, 231);
@@ -23,7 +22,8 @@ class ServicesAreaChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final interval = data.yAxisInterval.toDouble();
     final yAxisMax = data.yAxisMax.toDouble();
-    final axisColor = AppChartColors.axis;
+    final axisColor = context.colors.primary;
+    final lineColor = context.colors.primary;
     final count = data.bars.length;
     final minX = -0.5;
     final maxX = count - 0.5;
@@ -87,7 +87,7 @@ class ServicesAreaChart extends StatelessWidget {
                             data.bars[index].value,
                           ),
                         ),
-                        color: _lineColor,
+                        color: lineColor,
                         barWidth: _lineWidth,
                         isCurved: true,
                         isStrokeCapRound: true,
@@ -97,18 +97,18 @@ class ServicesAreaChart extends StatelessWidget {
                           getDotPainter: (_, __, ___, ____) =>
                               FlDotCirclePainter(
                             radius: _dotRadius,
-                            color: const Color.fromARGB(255, 255, 255, 255),
+                            color: context.colors.textPrimary,
                             strokeWidth: 0,
                           ),
                         ),
                         belowBarData: BarAreaData(
                           show: true,
-                          gradient: const LinearGradient(
+                          gradient: LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
                             colors: <Color>[
-                              Color.fromARGB(255, 255, 136, 0),
-                              Color.fromARGB(0, 0, 85, 255),
+                              lineColor,
+                              lineColor.withValues(alpha: 0),
                             ],
                           ),
                         ),
@@ -206,7 +206,7 @@ class ServicesAreaChart extends StatelessWidget {
                   child: Text(
                     AppStrings.servicesAxis,
                     style: TextStyle(
-                      color: axisColor,
+                      color: context.colors.textSecondary,
                       fontSize: AppSizes.fontS,
                       fontWeight: FontWeight.w700,
                     ),
@@ -219,7 +219,7 @@ class ServicesAreaChart extends StatelessWidget {
                 child: Text(
                   StatisticsLabels.axisTitle(data.period),
                   style: TextStyle(
-                    color: axisColor,
+                    color: context.colors.textSecondary,
                     fontSize: AppSizes.fontS,
                     fontWeight: FontWeight.w700,
                   ),

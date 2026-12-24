@@ -162,6 +162,10 @@ class _MonthlyGoalDialogState extends State<MonthlyGoalDialog> {
                 onPressed: _canSave && !saving ? _save : null,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: context.colors.primary,
+                  disabledBackgroundColor:
+                      saving ? context.colors.primary : null,
+                  disabledForegroundColor:
+                      saving ? context.colors.white : null,
                   minimumSize: const Size.fromHeight(
                     AppSizes.inputMedianHeight,
                   ),

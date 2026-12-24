@@ -174,7 +174,7 @@ class MessageBubble extends StatelessWidget {
                         : Icons.done,
                     size:  12,
                     color: message.isRead
-                        ? Colors.lightBlueAccent
+                        ? context.colors.white
                         : context.colors.white.withOpacity(0.7),
                   ),
                 ],

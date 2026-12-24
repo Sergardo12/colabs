@@ -299,6 +299,12 @@ class _BecomeColabPageState extends State<BecomeColabPage> {
                       final isLoading = state is BecomeColabSubmitting;
                       return ElevatedButton(
                         onPressed: isLoading ? null : _onSubmit,
+                        style: ElevatedButton.styleFrom(
+                          disabledBackgroundColor:
+                              isLoading ? context.colors.primary : null,
+                          disabledForegroundColor:
+                              isLoading ? context.colors.white : null,
+                        ),
                         child: isLoading
                             ? const SizedBox(
                                 width:  20,

@@ -114,18 +114,18 @@ class AcceptedRequestCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSizes.paddingM),
-              Expanded(
-                child: RequestPillButton(
-                  label: 'Abrir Chat',
-                  background: chatEnabled
-                      ? colors.primary
-                      : colors.primary.withValues(alpha: 0.45),
-                  foreground: chatEnabled
-                      ? colors.white
-                      : colors.white.withValues(alpha: 0.85),
-                  onTap: onChat,
+                Expanded(
+                  child: RequestPillButton(
+                    label: 'Abrir Chat',
+                    background: chatEnabled
+                        ? colors.primary
+                        : colors.rejectAction,
+                    foreground: chatEnabled
+                        ? colors.white
+                        : colors.rejectActionForeground,
+                    onTap: onChat,
+                  ),
                 ),
-              ),
             ],
           ),
         ],

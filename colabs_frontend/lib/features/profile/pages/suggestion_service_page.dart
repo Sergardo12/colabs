@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../bloc/suggestion_service_bloc.dart';
 import '../bloc/suggestion_service_event.dart';
@@ -75,7 +76,7 @@ class _SuggestionServiceViewState extends State<_SuggestionServiceView>
         ..hideCurrentSnackBar()
         ..showSnackBar(
           const SnackBar(
-            content: Text('¡Gracias por tu sugerencia!'),
+            content: Text('Â¡Gracias por tu sugerencia!'),
             backgroundColor: Color(0xFF4CAF50),
           ),
         );
@@ -110,16 +111,16 @@ class _SuggestionServiceViewState extends State<_SuggestionServiceView>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  '¿Qué servicio le gustaría encontrar?',
+                  'Â¿QuÃ© servicio le gustarÃ­a encontrar?',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
                 const SizedBox(height: AppSizes.paddingS),
-                const Text(
-                  'Cuéntanos qué servicio buscas y no encontraste en Colabs.',
-                  style: TextStyle(color: Color(0xFF6B7280)),
+                Text(
+                  'CuÇ¸ntanos quÇ¸ servicio buscas y no encontraste en Colabs.',
+                  style: TextStyle(color: context.colors.textSecondary),
                 ),
                 const SizedBox(height: AppSizes.paddingXL),
                 TextField(
@@ -132,14 +133,14 @@ class _SuggestionServiceViewState extends State<_SuggestionServiceView>
                     ),
                   ],
                   decoration: const InputDecoration(
-                    hintText: 'Ej: Servicio de fotografía para eventos...',
+                    hintText: 'Ej: Servicio de fotografÃ­a para eventos...',
                   ),
                 ),
                 const SizedBox(height: AppSizes.paddingS),
-                const Text(
-                  'Mínimo 3 caracteres y máximo 500.',
+                Text(
+                  'M��nimo 3 caracteres y mǭximo 500.',
                   style: TextStyle(
-                    color: Color(0xFF6B7280),
+                    color: context.colors.textSecondary,
                     fontSize: AppSizes.fontS,
                   ),
                 ),
@@ -280,3 +281,5 @@ String _formatCooldown(int seconds) {
   return '${minutes.toString().padLeft(2, '0')}:'
       '${remainingSeconds.toString().padLeft(2, '0')}';
 }
+
+

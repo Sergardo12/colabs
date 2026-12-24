@@ -164,7 +164,7 @@ class _RatingBottomSheetState extends State<_RatingBottomSheet> {
                                 ? Icons.star_rounded
                                 : Icons.star_border_rounded,
                             color: isSelected
-                                ? Colors.amber
+                                ? context.colors.chipText
                                 : context.colors.textSecondary,
                             size:  40,
                           ),
@@ -209,34 +209,36 @@ class _RatingBottomSheetState extends State<_RatingBottomSheet> {
               const SizedBox(height: AppSizes.paddingL),
 
               // Botón de envío
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: isSubmitting ? null : _submit,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor:       context.colors.primary,
-                    foregroundColor:       Colors.white,
-                    disabledBackgroundColor:
-                        context.colors.textSecondary.withValues(alpha: 0.3),
-                    minimumSize:
-                        const Size.fromHeight(AppSizes.buttonHeight),
-                    shape: RoundedRectangleBorder(
-                      borderRadius:
-                          BorderRadius.circular(AppSizes.radiusM),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: isSubmitting ? null : _submit,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor:       context.colors.primary,
+                      foregroundColor:       Colors.white,
+                      disabledBackgroundColor:
+                          isSubmitting ? context.colors.primary : null,
+                      disabledForegroundColor:
+                          isSubmitting ? Colors.white : null,
+                      minimumSize:
+                          const Size.fromHeight(AppSizes.buttonHeight),
+                      shape: RoundedRectangleBorder(
+                        borderRadius:
+                            BorderRadius.circular(AppSizes.radiusM),
+                      ),
                     ),
+                    child: isSubmitting
+                        ? const SizedBox(
+                            width:  22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text('Calificar'),
                   ),
-                  child: isSubmitting
-                      ? const SizedBox(
-                          width:  22,
-                          height: 22,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Text('Calificar'),
                 ),
-              ),
             ],
           ),
         );

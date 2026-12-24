@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/routes/app_router.dart';
 
@@ -91,7 +92,7 @@ class _HelpOption extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(AppSizes.paddingL),
         decoration: BoxDecoration(
-          color:        Colors.white,
+          color:        context.colors.surface,
           borderRadius: BorderRadius.circular(AppSizes.radiusM),
           boxShadow: [
             BoxShadow(
@@ -107,10 +108,10 @@ class _HelpOption extends StatelessWidget {
               width:  48,
               height: 48,
               decoration: BoxDecoration(
-                color:        const Color(0xFFFF6200).withOpacity(0.1),
+                color:        context.colors.primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(AppSizes.radiusM),
               ),
-              child: Icon(icon, color: const Color(0xFFFF6200), size: 24),
+              child: Icon(icon, color: context.colors.primary, size: 24),
             ),
             const SizedBox(width: AppSizes.paddingM),
             Expanded(
@@ -119,7 +120,8 @@ class _HelpOption extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
+                      color: context.colors.textPrimary,
                       fontSize:   15,
                       fontWeight: FontWeight.w600,
                     ),
@@ -127,15 +129,15 @@ class _HelpOption extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     description,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
-                      color:    Color(0xFF6B7280),
+                      color:    context.colors.textSecondary,
                     ),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right, color: Color(0xFF6B7280)),
+            Icon(Icons.chevron_right, color: context.colors.textSecondary),
           ],
         ),
       ),

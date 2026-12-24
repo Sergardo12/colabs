@@ -660,12 +660,12 @@ class _ServiceRequestCard extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.all(AppSizes.paddingS),
                         decoration: BoxDecoration(
-                          color: Colors.amber.withValues(alpha: 0.1),
+                          color: context.colors.chipBackground,
                           borderRadius: BorderRadius.circular(AppSizes.radiusS),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.star_outline,
-                          color: Colors.amber,
+                          color: context.colors.chipText,
                           size: 18,
                         ),
                       ),

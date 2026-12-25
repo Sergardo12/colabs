@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -1086,13 +1086,14 @@ class _PostReferenceBanner extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                Text(
-                  'S/ ${post.price}',
-                  style: TextStyle(
-                    color:    context.colors.primary,
-                    fontSize: AppSizes.fontS,
+                if (post.price != null && post.price!.isNotEmpty)
+                  Text(
+                    'S/ ${post.price}',
+                    style: TextStyle(
+                      color:    context.colors.primary,
+                      fontSize: AppSizes.fontS,
+                    ),
                   ),
-                ),
               ],
             ),
           ),
@@ -1196,3 +1197,4 @@ class _AmPmMaterialLocalizationsDelegate
   @override
   bool shouldReload(_AmPmMaterialLocalizationsDelegate old) => false;
 }
+

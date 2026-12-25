@@ -1,4 +1,4 @@
-import 'package:dio/dio.dart';
+﻿import 'package:dio/dio.dart';
 import '../models/post_model.dart';
 
 class HomeService {
@@ -10,14 +10,14 @@ class HomeService {
   /// Si `profileColabId` viene, filtra los posts de ese colaborador.
   Future<PostsResponse> getFeed({
     required String token,
-    int page  = 1,
+    int page = 1,
     int limit = 10,
     String? profileColabId,
   }) async {
     final response = await _dio.get(
       '/posts',
       queryParameters: {
-        'page':  page,
+        'page': page,
         'limit': limit,
         if (profileColabId != null) 'profileColabId': profileColabId,
       },
@@ -52,5 +52,29 @@ class HomeService {
         headers: {'Authorization': 'Bearer $token'},
       ),
     );
+  }
+
+  Future<double?> getColabAverageRating({
+    required String token,
+    required String profileColabId,
+  }) async {
+    final response = await _dio.get(
+      '/comment-requests/colab/$profileColabId',
+      options: Options(
+        headers: {'Authorization': 'Bearer $token'},
+      ),
+    );
+
+    final data = response.data as Map<String, dynamic>;
+    final rawAverage = data['averageRating'];
+    final totalReviews = (data['totalReviews'] as num?)?.toInt() ?? 0;
+    final average = rawAverage is num
+        ? rawAverage.toDouble()
+        : double.tryParse('$rawAverage');
+
+    if (totalReviews <= 0 || average == null || average <= 0) {
+      return null;
+    }
+    return average;
   }
 }

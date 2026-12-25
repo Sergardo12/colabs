@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/constants/app_colors.dart';
 import '../bloc/home_bloc.dart';
@@ -45,6 +45,7 @@ class _HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     context.read<ProfileBloc>().add(const ProfileLoadRequested());
+    context.read<NotificationBloc>().add(const NotificationsLoadRequested());
     context.read<FavoritesBloc>().add(const FavoritesLoadRequested());
     context.read<PostFavoritesBloc>().add(const PostFavoritesLoadRequested());
     _setupSocket();
@@ -64,15 +65,15 @@ class _HomeShellState extends State<HomeShell> {
     chatRepository.onNewNotification((data) {
       final notification = NotificationModel.fromJson(data);
       context.read<NotificationBloc>().add(
-        NotificationPushReceived(notification),
-      );
+            NotificationPushReceived(notification),
+          );
       // Actualiza el contador de propuestas en My Requests
       context.read<ServiceRequestBloc>().add(const MyRequestsLoadRequested());
       // Si el colaborador fue aceptado, refresca sus solicitudes de especialidad
       if (data['type'] == 'proposal_accepted') {
         context.read<ServiceRequestBloc>().add(
-          const NearbyRequestsLoadRequested(),
-        );
+              const NearbyRequestsLoadRequested(),
+            );
         // Refresca las conversaciones para que el canal y el ícono de chat
         // estén disponibles en la tarjeta aceptada
         context.read<ChatBloc>().add(const ConversationsLoadRequested());
@@ -86,8 +87,8 @@ class _HomeShellState extends State<HomeShell> {
       // HEAD 3 (Mis solicitudes) y HEAD 4 (Solicitudes según especialidad).
       if (data['type'] == 'service_cancelled') {
         context.read<ServiceRequestBloc>().add(
-          const NearbyRequestsLoadRequested(),
-        );
+              const NearbyRequestsLoadRequested(),
+            );
         context.read<ChatBloc>().add(const ConversationsLoadRequested());
       }
     });
@@ -106,21 +107,21 @@ class _HomeShellState extends State<HomeShell> {
         }
         // Refresca notificaciones + contador al volver
         context.read<NotificationBloc>().add(
-          const NotificationsLoadRequested(),
-        );
+              const NotificationsLoadRequested(),
+            );
         context.read<ServiceRequestBloc>().add(const MyRequestsLoadRequested());
         final profileState = context.read<ProfileBloc>().state;
         if (profileState is ProfileSuccess && profileState.colab != null) {
           context.read<AvailabilityBloc>().add(
-            const AvailabilityResumeRequested(),
-          );
+                const AvailabilityResumeRequested(),
+              );
         }
       },
       onHide: () {
         // Solo pausa el heartbeat: el socket al desconectarse borra la clave Redis.
         context.read<AvailabilityBloc>().add(
-          const AvailabilityPauseRequested(),
-        );
+              const AvailabilityPauseRequested(),
+            );
         // En background: desconecta para ahorrar batería / recursos
         chatRepository.disconnect();
       },
@@ -143,8 +144,8 @@ class _HomeShellState extends State<HomeShell> {
         if (profileState is ProfileSuccess) {
           if (profileState.colab != null) {
             context.read<AvailabilityBloc>().add(
-              const AvailabilityRestoreRequested(),
-            );
+                  const AvailabilityRestoreRequested(),
+                );
           }
           final chatRepository = context.read<ChatRepository>();
           if (!chatRepository.isSocketConnected) {
@@ -197,17 +198,17 @@ class _HomeShellState extends State<HomeShell> {
 
                 if (index == 3) {
                   context.read<ServiceRequestBloc>().add(
-                    const MyRequestsLoadRequested(),
-                  );
+                        const MyRequestsLoadRequested(),
+                      );
                 }
 
                 if (index == 4 && !isColab) {
                   context.read<FavoritesBloc>().add(
-                    const FavoritesLoadRequested(),
-                  );
+                        const FavoritesLoadRequested(),
+                      );
                   context.read<PostFavoritesBloc>().add(
-                    const PostFavoritesLoadRequested(),
-                  );
+                        const PostFavoritesLoadRequested(),
+                      );
                 }
               },
             ),

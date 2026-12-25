@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
@@ -10,8 +10,11 @@ import '../../../chat/bloc/chat_bloc.dart';
 import '../../../chat/bloc/chat_state.dart';
 import '../../../profile/bloc/profile_bloc.dart';
 import '../../../profile/bloc/profile_state.dart';
-import '../widgets/post_card.dart';
-import '../widgets/occupation_carousel.dart';
+import '../../../notifications/bloc/notification_bloc.dart';
+import '../../../notifications/bloc/notification_state.dart';
+import '../widgets/home_post_card.dart';
+import '../widgets/home_header.dart';
+import '../widgets/popular_occupations_section.dart';
 import '../widgets/bottom_nav_bar.dart';
 
 class HomeTab extends StatefulWidget {
@@ -47,19 +50,34 @@ class _HomeTabState extends State<HomeTab> {
   @override
   Widget build(BuildContext context) {
     final profileState = context.watch<ProfileBloc>().state;
-    final currentUserId = profileState is ProfileSuccess ? profileState.user.id : null;
+    final currentUserId =
+        profileState is ProfileSuccess ? profileState.user.id : null;
+    final isColab = profileState is ProfileSuccess && profileState.colab != null;
+    final avatarUrl =
+        profileState is ProfileSuccess ? profileState.user.imageProfile : null;
+    final unread = context.select<NotificationBloc, int>((bloc) {
+      final state = bloc.state;
+      return state is NotificationLoaded ? state.unreadCount : 0;
+    });
 
     return SafeArea(
+      bottom: false,
       child: Column(
         children: [
-          // Header
-          _HomeHeader(),
-
-          // Contenido scrolleable
+          HomeHeader(
+            avatarUrl: avatarUrl,
+            unreadCount: unread,
+            onAvatarTap: () => Scaffold.of(context).openDrawer(),
+            onNotificationsTap: () =>
+                Navigator.pushNamed(context, AppRouter.notifications),
+            onChatTap: () =>
+                Navigator.pushNamed(context, AppRouter.conversations),
+          ),
           Expanded(
             child: BlocListener<ChatBloc, ChatState>(
               listenWhen: (previous, current) =>
-                  current is ConversationCreated && previous is! ConversationCreated,
+                  current is ConversationCreated &&
+                  previous is! ConversationCreated,
               listener: (context, state) {
                 if (state is ConversationCreated && context.mounted) {
                   Navigator.pushNamed(
@@ -67,7 +85,7 @@ class _HomeTabState extends State<HomeTab> {
                     AppRouter.chat,
                     arguments: {
                       'conversation': state.conversation,
-                      'post':         state.post,
+                      'post': state.post,
                     },
                   );
                 }
@@ -101,9 +119,9 @@ class _HomeTabState extends State<HomeTab> {
                           ),
                           const SizedBox(height: AppSizes.paddingM),
                           ElevatedButton(
-                            onPressed: () => context.read<HomeBloc>().add(
-                              const FeedLoadRequested(),
-                            ),
+                            onPressed: () => context
+                                .read<HomeBloc>()
+                                .add(const FeedLoadRequested()),
                             child: const Text('Reintentar'),
                           ),
                         ],
@@ -112,44 +130,55 @@ class _HomeTabState extends State<HomeTab> {
                   }
 
                   if (state is HomeSuccess) {
-                    return ListView.builder(
-                      controller: _scrollController,
-                      padding: EdgeInsets.only(
-                        bottom: ColabsBottomNav.contentInsetOf(context),
-                      ),
-                      itemCount: state.posts.length + 2,
-                      itemBuilder: (context, index) {
-                        // Carrusel de ocupaciones
-                        if (index == 0) {
-                          return const OccupationCarousel();
-                        }
-
-                        // Posts
-                        if (index <= state.posts.length) {
-                          final post = state.posts[index - 1];
-                          return PostCard(
-                            post: post,
-                            currentUserId: currentUserId,
-                            onToggleLike: () => context
-                                .read<HomeBloc>()
-                                .add(PostLikeToggled(post.id)),
-                          );
-                        }
-
-                        // Loader de infinite scroll
-                        if (state is HomeLoadingMore) {
-                          return Padding(
-                            padding: const EdgeInsets.all(AppSizes.paddingL),
-                            child: Center(
-                              child: CircularProgressIndicator(
-                                color: context.colors.primary,
-                              ),
-                            ),
-                          );
-                        }
-
-                        return const SizedBox.shrink();
+                    return RefreshIndicator(
+                      color: context.colors.primary,
+                      onRefresh: () async {
+                        context
+                            .read<HomeBloc>()
+                            .add(const FeedRefreshRequested());
                       },
+                      child: ListView.builder(
+                        controller: _scrollController,
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: EdgeInsets.only(
+                          bottom: ColabsBottomNav.contentInsetOf(context),
+                        ),
+                        itemCount: state.posts.length + 3,
+                        itemBuilder: (context, index) {
+                          if (index == 0) {
+                            return _PrimaryActionButton(isColab: isColab);
+                          }
+
+                          if (index == 1) {
+                            return const PopularOccupationsSection();
+                          }
+
+                          if (index <= state.posts.length + 1) {
+                            final post = state.posts[index - 2];
+                            return HomePostCard(
+                              key: ValueKey(post.id),
+                              post: post,
+                              currentUserId: currentUserId,
+                              onToggleLike: () => context
+                                  .read<HomeBloc>()
+                                  .add(PostLikeToggled(post.id)),
+                            );
+                          }
+
+                          if (state is HomeLoadingMore) {
+                            return Padding(
+                              padding: const EdgeInsets.all(AppSizes.paddingL),
+                              child: Center(
+                                child: CircularProgressIndicator(
+                                  color: context.colors.primary,
+                                ),
+                              ),
+                            );
+                          }
+
+                          return const SizedBox.shrink();
+                        },
+                      ),
                     );
                   }
 
@@ -164,90 +193,67 @@ class _HomeTabState extends State<HomeTab> {
   }
 }
 
-class _HomeHeader extends StatelessWidget {
+class _PrimaryActionButton extends StatelessWidget {
+  final bool isColab;
+
+  const _PrimaryActionButton({required this.isColab});
+
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<ProfileBloc, ProfileState>(
-      buildWhen: (prev, curr) {
-        final prevColab = prev is ProfileSuccess && prev.colab != null;
-        final currColab = curr is ProfileSuccess && curr.colab != null;
-        return prevColab != currColab;
-      },
-      builder: (context, state) {
-        final isColab = state is ProfileSuccess && state.colab != null;
-        return Container(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSizes.paddingL,
+        AppSizes.paddingS,
+        AppSizes.paddingL,
+        AppSizes.paddingXS,
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppSizes.radiusXL),
+        onTap: () {
+          if (isColab) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Próximamente')),
+            );
+          } else {
+            Navigator.pushNamed(context, AppRouter.becomeColab);
+          }
+        },
+        child: Container(
+          width: double.infinity,
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSizes.paddingL,
-            vertical: AppSizes.paddingM,
+            horizontal: AppSizes.paddingM,
+            vertical: AppSizes.paddingS,
           ),
-          color: context.colors.surface,
-          child: Row(
-            children: [
-              // Avatar del usuario
-              GestureDetector(
-                onTap: () => Scaffold.of(context).openDrawer(),
-                child: CircleAvatar(
-                  radius: 20,
-                  backgroundColor: context.colors.primary.withOpacity(0.1),
-                  child: Icon(
-                    Icons.person,
-                    color: Theme.of(context).iconTheme.color,
-                    size: 20,
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSizes.paddingM),
-
-              // Banner role-aware
-              Expanded(
-                child: GestureDetector(
-                  onTap: () {
-                    if (isColab) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Próximamente'),
-                        ),
-                      );
-                    } else {
-                      Navigator.pushNamed(context, AppRouter.becomeColab);
-                    }
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSizes.paddingM,
-                      vertical: AppSizes.paddingS,
-                    ),
-                    decoration: BoxDecoration(
-                      color: context.colors.primary.withOpacity(0.08),
-                      borderRadius: BorderRadius.circular(AppSizes.radiusXL),
-                    ),
-                    child: Text(
-                      isColab
-                          ? '¿Qué publicaremos hoy?'
-                          : '¿Deseas convertirte en colaborador?',
-                      style: TextStyle(
-                        color: context.colors.primary,
-                        fontSize: AppSizes.fontM,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSizes.paddingM),
-
-              // Ícono de mensajes
-              IconButton(
-                onPressed: () =>
-                    Navigator.pushNamed(context, AppRouter.conversations),
-                icon: Icon(
-                  Icons.chat_bubble_outline,
-                  color: Theme.of(context).iconTheme.color,
-                ),
-              ),
-            ],
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [
+                context.colors.primary,
+                Color.lerp(
+                  context.colors.primary,
+                  context.colors.white,
+                  0.22,
+                )!,
+                context.colors.primary,
+              ],
+            ),
+            borderRadius: BorderRadius.circular(AppSizes.radiusXL),
           ),
-        );
-      },
+          alignment: Alignment.center,
+          child: Text(
+            isColab
+                ? '¿Qué publicaremos hoy?'
+                : '¿Desea convertirse en Colaborador?',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: context.colors.white,
+              fontSize: AppSizes.fontM,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

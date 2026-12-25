@@ -1,4 +1,4 @@
-import 'package:equatable/equatable.dart';
+﻿import 'package:equatable/equatable.dart';
 
 abstract class HomeEvent extends Equatable {
   const HomeEvent();
@@ -28,4 +28,30 @@ class PostLikeToggled extends HomeEvent {
 
   @override
   List<Object?> get props => [postId];
+}
+
+class HomeRatingsRequested extends HomeEvent {
+  final List<String> profileColabIds;
+  final bool invalidateCache;
+
+  const HomeRatingsRequested({
+    required this.profileColabIds,
+    this.invalidateCache = false,
+  });
+
+  @override
+  List<Object?> get props => [profileColabIds, invalidateCache];
+}
+
+class HomeRatingLoaded extends HomeEvent {
+  final String profileColabId;
+  final double? averageRating;
+
+  const HomeRatingLoaded({
+    required this.profileColabId,
+    required this.averageRating,
+  });
+
+  @override
+  List<Object?> get props => [profileColabId, averageRating];
 }

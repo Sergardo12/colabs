@@ -9,6 +9,8 @@ import 'features/auth/bloc/auth_bloc.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/data/auth_service.dart';
 import 'features/home/bloc/home_bloc.dart';
+import 'features/home/bloc/popular_occupations_bloc.dart';
+import 'features/home/bloc/popular_occupations_event.dart';
 import 'features/home/data/home_repository.dart';
 import 'features/home/data/home_service.dart';
 import 'features/profile/bloc/availability_bloc.dart';
@@ -199,6 +201,11 @@ Future<void> main() async {
           ),
           BlocProvider(create: (_) => AuthBloc(authRepository: authRepository)),
           BlocProvider(create: (_) => HomeBloc(homeRepository: homeRepository)),
+          BlocProvider(
+            create: (_) => PopularOccupationsBloc(
+              repository: becomeColabRepository,
+            )..add(const PopularOccupationsRequested()),
+          ),
           BlocProvider(
             create: (_) => ProfileBloc(profileRepository: profileRepository),
           ),

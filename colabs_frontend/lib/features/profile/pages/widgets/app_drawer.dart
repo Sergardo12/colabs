@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
@@ -11,9 +11,6 @@ import '../../../auth/bloc/auth_bloc.dart';
 import '../../bloc/profile_bloc.dart';
 import '../../bloc/profile_event.dart';
 import '../../bloc/profile_state.dart';
-import '../../../notifications/bloc/notification_bloc.dart';
-import '../../../notifications/bloc/notification_event.dart';
-import '../../../notifications/bloc/notification_state.dart';
 import '../../../../shared/widgets/theme_toggle_switch.dart';
 import '../../bloc/availability_bloc.dart';
 import '../../bloc/availability_event.dart';
@@ -34,7 +31,6 @@ class _AppDrawerState extends State<AppDrawer> {
   void initState() {
     super.initState();
     context.read<ProfileBloc>().add(const ProfileLoadRequested());
-    context.read<NotificationBloc>().add(const NotificationsLoadRequested());
   }
 
   @override
@@ -96,8 +92,8 @@ class _AppDrawerState extends State<AppDrawer> {
                               },
                               child: CircleAvatar(
                                 radius: 25,
-                                backgroundColor: context.colors.white
-                                    .withOpacity(0.2),
+                                backgroundColor:
+                                    context.colors.white.withOpacity(0.2),
                                 backgroundImage: state.user.imageProfile != null
                                     ? NetworkImage(state.user.imageProfile!)
                                     : null,
@@ -141,9 +137,8 @@ class _AppDrawerState extends State<AppDrawer> {
                                         vertical: AppSizes.paddingXS,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: context.colors.white.withOpacity(
-                                          0.2,
-                                        ),
+                                        color: context.colors.white
+                                            .withOpacity(0.2),
                                         borderRadius: BorderRadius.circular(
                                           AppSizes.radiusXL,
                                         ),
@@ -153,32 +148,29 @@ class _AppDrawerState extends State<AppDrawer> {
                                               crossAxisAlignment:
                                                   CrossAxisAlignment.start,
                                               mainAxisSize: MainAxisSize.min,
-                                              children:
-                                                  state
+                                              children: state
                                                       .colab!
                                                       .occupations
                                                       .isNotEmpty
                                                   ? state.colab!.occupations
-                                                        .map(
-                                                          (o) => Text(
-                                                            o.name,
-                                                            style: TextStyle(
-                                                              color: context
-                                                                  .colors
-                                                                  .white,
-                                                              fontSize: AppSizes
-                                                                  .fontS,
-                                                            ),
+                                                      .map(
+                                                        (o) => Text(
+                                                          o.name,
+                                                          style: TextStyle(
+                                                            color: context
+                                                                .colors.white,
+                                                            fontSize:
+                                                                AppSizes.fontS,
                                                           ),
-                                                        )
-                                                        .toList()
+                                                        ),
+                                                      )
+                                                      .toList()
                                                   : [
                                                       Text(
                                                         'Colaborador',
                                                         style: TextStyle(
                                                           color: context
-                                                              .colors
-                                                              .white,
+                                                              .colors.white,
                                                           fontSize:
                                                               AppSizes.fontS,
                                                         ),
@@ -186,13 +178,11 @@ class _AppDrawerState extends State<AppDrawer> {
                                                     ],
                                             )
                                           : Text(
-                                              state
-                                                      .colab!
-                                                      .occupations
+                                              state.colab!.occupations
                                                       .isNotEmpty
                                                   ? state.colab!.occupations
-                                                        .map((o) => o.name)
-                                                        .join(' · ')
+                                                      .map((o) => o.name)
+                                                      .join(' • ')
                                                   : 'Colaborador',
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
@@ -206,36 +196,6 @@ class _AppDrawerState extends State<AppDrawer> {
                                 ],
                               ],
                             ),
-                          ),
-                          const SizedBox(width: AppSizes.paddingS),
-
-                          // Campana — notificaciones no leídas
-                          BlocBuilder<NotificationBloc, NotificationState>(
-                            builder: (context, nState) {
-                              final unread = nState is NotificationLoaded
-                                  ? nState.unreadCount
-                                  : 0;
-                              return Badge.count(
-                                count: unread,
-                                isLabelVisible: unread > 0,
-                                backgroundColor: context.colors.error,
-                                textColor: context.colors.white,
-                                offset: const Offset(-8, 4),
-                                child: IconButton(
-                                  onPressed: () {
-                                    Navigator.pop(context);
-                                    Navigator.pushNamed(
-                                      context,
-                                      AppRouter.notifications,
-                                    );
-                                  },
-                                  icon: Icon(
-                                    Icons.notifications_outlined,
-                                    color: context.colors.white,
-                                  ),
-                                ),
-                              );
-                            },
                           ),
                         ],
                       ),
@@ -329,8 +289,8 @@ class _AppDrawerState extends State<AppDrawer> {
                             onChanged: availabilityState.isUpdating
                                 ? null
                                 : (value) => context
-                                      .read<AvailabilityBloc>()
-                                      .add(AvailabilityToggleRequested(value)),
+                                    .read<AvailabilityBloc>()
+                                    .add(AvailabilityToggleRequested(value)),
                             activeThumbColor: context.colors.primary,
                             secondary: Icon(
                               availabilityState.isOnline
@@ -389,9 +349,9 @@ class _AppDrawerState extends State<AppDrawer> {
                           ),
                           trailing: ThemeToggleSwitch(
                             isDarkMode: state.isDark,
-                            onChanged: (_) => context.read<ThemeBloc>().add(
-                              const ToggleTheme(),
-                            ),
+                            onChanged: (_) => context
+                                .read<ThemeBloc>()
+                                .add(const ToggleTheme()),
                           ),
                         );
                       },
@@ -402,10 +362,10 @@ class _AppDrawerState extends State<AppDrawer> {
                       padding: const EdgeInsets.all(AppSizes.paddingL),
                       child: ElevatedButton(
                         onPressed: () async {
-                          final profileRepository = context
-                              .read<ProfileRepository>();
-                          final availabilityBloc = context
-                              .read<AvailabilityBloc>();
+                          final profileRepository =
+                              context.read<ProfileRepository>();
+                          final availabilityBloc =
+                              context.read<AvailabilityBloc>();
                           final authBloc = context.read<AuthBloc>();
                           final profileBloc = context.read<ProfileBloc>();
                           // Best-effort: desactivar en servidor antes de perder el JWT.

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
@@ -198,14 +198,15 @@ class PostCard extends StatelessWidget {
                     const Spacer(),
 
                     // Precio
-                    Text(
-                      'S/ ${post.price}',
-                      style: TextStyle(
-                        color:      context.colors.primary,
-                        fontSize:   AppSizes.fontL,
-                        fontWeight: FontWeight.bold,
+                    if (post.price != null && post.price!.isNotEmpty)
+                      Text(
+                        'S/ ${post.price}',
+                        style: TextStyle(
+                          color: context.colors.primary,
+                          fontSize: AppSizes.fontL,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                    ),
                   ],
                 ),
                 const SizedBox(height: AppSizes.paddingS),

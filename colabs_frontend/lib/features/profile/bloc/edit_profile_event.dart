@@ -1,37 +1,37 @@
 import 'package:equatable/equatable.dart';
 
-abstract class EditColabProfileEvent extends Equatable {
-  const EditColabProfileEvent();
+abstract class EditProfileEvent extends Equatable {
+  const EditProfileEvent();
 
   @override
   List<Object?> get props => [];
 }
 
-class EditColabProfileLoadRequested extends EditColabProfileEvent {
-  const EditColabProfileLoadRequested();
+class EditProfileLoadRequested extends EditProfileEvent {
+  const EditProfileLoadRequested();
 }
 
-class EditColabProfileSubmitted extends EditColabProfileEvent {
+class EditProfileSubmitted extends EditProfileEvent {
   final String name;
   final String lastName;
   final String phoneNumber;
   final String? dateBirth;
   final String? gender;
-  final String description;
-  final String experience;
+  final String? description;
+  final String? experience;
   final String? certifications;
   final List<String> occupationIds;
 
-  const EditColabProfileSubmitted({
+  const EditProfileSubmitted({
     required this.name,
     required this.lastName,
     required this.phoneNumber,
     this.dateBirth,
     this.gender,
-    required this.description,
-    required this.experience,
+    this.description,
+    this.experience,
     this.certifications,
-    required this.occupationIds,
+    this.occupationIds = const [],
   });
 
   @override

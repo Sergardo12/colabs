@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../features/splash/pages/splash_page.dart';
 import '../../features/profile/pages/become_colab_page.dart';
-import '../../features/profile/pages/edit_colab_profile_page.dart';
+import '../../features/profile/pages/edit_profile_page.dart';
 import '../../features/profile/bloc/profile_bloc.dart';
 import '../../features/profile/bloc/profile_state.dart';
 import '../../features/chat/pages/chat_page.dart';
@@ -41,7 +41,7 @@ class AppRouter {
   static const String home = '/home';
   static const String profile = '/profile';
   static const String becomeColab = '/become-colab';
-  static const String editColabProfile = '/edit-colab-profile';
+  static const String editProfile = '/edit-profile';
   static const String publicProfile = '/public-profile';
   static const String chat = '/chat';
   static const String conversations = '/conversations';
@@ -73,8 +73,8 @@ class AppRouter {
         return MaterialPageRoute(builder: (_) => const ProfilePage());
       case becomeColab:
         return MaterialPageRoute(builder: (_) => const BecomeColabPage());
-      case editColabProfile:
-        return MaterialPageRoute(builder: (_) => const EditColabProfilePage());
+      case editProfile:
+        return MaterialPageRoute(builder: (_) => const EditProfilePage());
       case publicProfile:
         return MaterialPageRoute(
           builder: (_) => PublicProfilePage(

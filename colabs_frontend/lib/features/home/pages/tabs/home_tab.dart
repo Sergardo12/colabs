@@ -203,7 +203,7 @@ class _PrimaryActionButton extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSizes.paddingL,
-        AppSizes.paddingS,
+        AppSizes.paddingXS,
         AppSizes.paddingL,
         AppSizes.paddingXS,
       ),

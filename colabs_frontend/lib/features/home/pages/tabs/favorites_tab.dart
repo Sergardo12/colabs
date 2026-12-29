@@ -12,7 +12,9 @@ import '../../../search/pages/widgets/colab_card.dart';
 import '../../../../core/routes/app_router.dart';
 import '../../../favorites/models/favorite_filter.dart';
 import '../../../favorites/pages/widgets/favorites_filter_bar.dart';
-import '../widgets/post_card.dart';
+import '../../../profile/bloc/profile_bloc.dart';
+import '../../../profile/bloc/profile_state.dart';
+import '../widgets/home_post_card.dart';
 
 class FavoritesTab extends StatefulWidget {
   final double bottomContentPadding;
@@ -36,6 +38,10 @@ class _FavoritesTabState extends State<FavoritesTab> {
 
   @override
   Widget build(BuildContext context) {
+    final profileState = context.watch<ProfileBloc>().state;
+    final currentUserId =
+        profileState is ProfileSuccess ? profileState.user.id : null;
+
     return SafeArea(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -94,7 +100,7 @@ class _FavoritesTabState extends State<FavoritesTab> {
 
                 if (state is FavoritesLoaded &&
                     state.activeFilter == FavoriteFilterType.posts) {
-                  return _buildFavoritePosts(context);
+                  return _buildFavoritePosts(context, currentUserId);
                 }
 
                 if (state is FavoritesLoaded) {
@@ -156,7 +162,7 @@ class _FavoritesTabState extends State<FavoritesTab> {
   }
 
   // Lista de posts favoritos — tocar el corazón quita el like
-  Widget _buildFavoritePosts(BuildContext context) {
+  Widget _buildFavoritePosts(BuildContext context, String? currentUserId) {
     return BlocBuilder<PostFavoritesBloc, PostFavoritesState>(
       builder: (context, state) {
         if (state is PostFavoritesLoading) {
@@ -205,8 +211,9 @@ class _FavoritesTabState extends State<FavoritesTab> {
             itemCount: state.posts.length,
             itemBuilder: (context, index) {
               final post = state.posts[index];
-              return PostCard(
+              return HomePostCard(
                 post: post,
+                currentUserId: currentUserId,
                 onToggleLike: () => context
                     .read<PostFavoritesBloc>()
                     .add(PostFavoriteToggled(post.id)),

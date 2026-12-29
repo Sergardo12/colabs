@@ -16,12 +16,12 @@ class ColabsBottomNav extends StatelessWidget {
     required this.isColaborador,
   });
 
-  static const double _barHeight = 64;
-  static const double _bottomMargin = AppSizes.paddingS;
+  static const double _barHeight = 50;
+  static const double _bottomMargin = AppSizes.paddingXS;
   static const double _horizontalMargin = AppSizes.paddingM;
-  static const double _centerSize = 52;
+  static const double _centerSize = 40;
   static const double _pillWidth = 52;
-  static const double _pillHeight = 40;
+  static const double _pillHeight = 35;
 
   static double contentInsetOf(BuildContext context) {
     return _barHeight + _bottomMargin + MediaQuery.of(context).padding.bottom;

@@ -23,7 +23,7 @@ class HomeHeader extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSizes.paddingL,
-        vertical: AppSizes.paddingS,
+        vertical: AppSizes.paddingXS,
       ),
       color: Colors.transparent,
       child: Row(
@@ -31,7 +31,7 @@ class HomeHeader extends StatelessWidget {
           GestureDetector(
             onTap: onAvatarTap,
             child: CircleAvatar(
-              radius: 30,
+              radius: 25,
               backgroundColor: context.colors.primary.withValues(alpha: 0.1),
               backgroundImage:
                   avatarUrl != null ? NetworkImage(avatarUrl!) : null,
@@ -39,7 +39,7 @@ class HomeHeader extends StatelessWidget {
                   ? Icon(
                       Icons.person,
                       color: Theme.of(context).iconTheme.color,
-                      size: 25,
+                      size: 20,
                     )
                   : null,
             ),
@@ -55,7 +55,7 @@ class HomeHeader extends StatelessWidget {
               icon: Icon(
                 Icons.notifications_outlined,
                 color: Theme.of(context).iconTheme.color,
-                size: 27,
+                size: 23,
               ),
               tooltip: 'Notificaciones',
             ),
@@ -65,15 +65,15 @@ class HomeHeader extends StatelessWidget {
             icon: Icon(
               Icons.chat_bubble_outline,
               color: Theme.of(context).iconTheme.color,
-              size: 27,
+              size: 23,
             ),
             tooltip: 'Mensajes',
           ),
           const Spacer(),
           Image.asset(
             'assets/icons/app_icon_gradiant.png',
-            width: 45,
-            height: 45,
+            width: 40,
+            height: 40,
             errorBuilder: (_, __, ___) => Icon(
               Icons.handshake_outlined,
               color: context.colors.primary,

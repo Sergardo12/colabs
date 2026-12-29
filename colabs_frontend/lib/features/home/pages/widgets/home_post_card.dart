@@ -25,7 +25,7 @@ class HomePostCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: AppSizes.paddingS),
+      margin: const EdgeInsets.only(bottom: AppSizes.paddingXS),
       decoration: BoxDecoration(
         color: context.colors.background,
       ),
@@ -33,7 +33,12 @@ class HomePostCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.all(AppSizes.paddingM),
+            padding: const EdgeInsets.fromLTRB(
+              AppSizes.paddingM,
+              AppSizes.paddingS,
+              AppSizes.paddingM,
+              AppSizes.paddingM,
+            ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -130,7 +135,7 @@ class HomePostCard extends StatelessWidget {
             HomePostMedia(media: post.media, height: 220),
 
           Padding(
-            padding: const EdgeInsets.all(AppSizes.paddingM),
+            padding: const EdgeInsets.all(AppSizes.paddingS),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -144,7 +149,7 @@ class HomePostCard extends StatelessWidget {
                           : context.colors.textSecondary,
                       onTap: onToggleLike,
                     ),
-                    const SizedBox(width: AppSizes.paddingM),
+                    const SizedBox(width: AppSizes.paddingS),
                     _ActionButton(
                       icon: Icons.chat_bubble_outline,
                       label: '${post.commentsCount}',
@@ -165,7 +170,7 @@ class HomePostCard extends StatelessWidget {
                         style: OutlinedButton.styleFrom(
                           side: BorderSide(color: context.colors.primary),
                           padding: const EdgeInsets.symmetric(
-                            horizontal: AppSizes.paddingM,
+                            horizontal: AppSizes.paddingXS,
                             vertical: AppSizes.paddingXS,
                           ),
                           shape: RoundedRectangleBorder(
@@ -182,7 +187,7 @@ class HomePostCard extends StatelessWidget {
                       ),
                   ],
                 ),
-                const SizedBox(height: AppSizes.paddingM),
+                const SizedBox(height: AppSizes.paddingXS),
                 Text(
                   post.description,
                   style: TextStyle(

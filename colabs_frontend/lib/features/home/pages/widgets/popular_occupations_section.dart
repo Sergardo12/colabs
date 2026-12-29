@@ -19,7 +19,7 @@ class PopularOccupationsSection extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSizes.paddingL,
-            AppSizes.paddingM,
+            AppSizes.paddingS,
             AppSizes.paddingL,
             AppSizes.paddingS,
           ),
@@ -75,12 +75,11 @@ class PopularOccupationsSection extends StatelessWidget {
                 return const SizedBox.shrink();
               }
               return SizedBox(
-                height: 112,
+                height: 96,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSizes.paddingL,
-                    vertical: AppSizes.paddingXS,
                   ),
                   itemCount: state.occupations.length,
                   separatorBuilder: (_, __) =>

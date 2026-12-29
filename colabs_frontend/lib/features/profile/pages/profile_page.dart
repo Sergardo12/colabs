@@ -4,6 +4,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/routes/app_router.dart';
 import '../bloc/profile_bloc.dart';
+import '../bloc/profile_event.dart';
 import '../bloc/profile_state.dart';
 
 class ProfilePage extends StatelessWidget {
@@ -34,8 +35,14 @@ class ProfilePage extends StatelessWidget {
               Icons.edit_outlined,
               color: Theme.of(context).iconTheme.color,
             ),
-            onPressed: () {
-              Navigator.pushNamed(context, AppRouter.editColabProfile);
+            onPressed: () async {
+              final updated = await Navigator.pushNamed(
+                context,
+                AppRouter.editProfile,
+              );
+              if (updated == true && context.mounted) {
+                context.read<ProfileBloc>().add(const ProfileLoadRequested());
+              }
             },
           ),
         ],
@@ -127,6 +134,18 @@ class ProfilePage extends StatelessWidget {
                         label: 'Teléfono',
                         value: state.user.phoneNumber,
                       ),
+                      if (state.colab == null) ...[
+                        _InfoItem(
+                          icon:  Icons.cake_outlined,
+                          label: 'Fecha de nacimiento',
+                          value: _formatDate(state.user.dateBirth),
+                        ),
+                        _InfoItem(
+                          icon:  Icons.wc_outlined,
+                          label: 'Género',
+                          value: _genderLabel(state.user.gender),
+                        ),
+                      ],
                       _InfoItem(
                         icon:  Icons.calendar_today_outlined,
                         label: 'Miembro desde',
@@ -174,9 +193,25 @@ class ProfilePage extends StatelessWidget {
     );
   }
 
-  String _formatDate(String date) {
-    final d = DateTime.parse(date);
+  String _formatDate(String? date) {
+    if (date == null || date.trim().isEmpty) return 'No especificada';
+    final d = DateTime.tryParse(date.trim());
+    if (d == null) return date;
     return '${d.day}/${d.month}/${d.year}';
+  }
+
+  String _genderLabel(String? gender) {
+    switch (gender) {
+      case 'male':
+        return 'Masculino';
+      case 'female':
+        return 'Femenino';
+      case 'other':
+        return 'Otro';
+      default:
+        if (gender == null || gender.trim().isEmpty) return 'No especificado';
+        return gender;
+    }
   }
 }
 

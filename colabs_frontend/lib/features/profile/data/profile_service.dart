@@ -28,7 +28,8 @@ class ProfileService {
   }
 
   /// Obtiene el perfil de colaborador del usuario autenticado
-  /// Retorna null si el usuario no es colaborador
+  /// Retorna null si el usuario no es colaborador.
+  /// Lanza excepción ante errores de red/servidor para no confundirlos con "sin perfil".
   Future<Map<String, dynamic>?> getMyColabProfile({
     required String token,
   }) async {
@@ -40,8 +41,9 @@ class ProfileService {
         ),
       );
       return response.data as Map<String, dynamic>;
-    } catch (e) {
-      return null;
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return null;
+      rethrow;
     }
   }
 

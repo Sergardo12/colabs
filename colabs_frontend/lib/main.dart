@@ -29,7 +29,7 @@ import 'features/profile/data/become_colab_repository.dart';
 import 'features/profile/data/become_colab_service.dart';
 import 'features/profile/data/support_repository.dart';
 import 'features/profile/data/support_service.dart';
-import 'features/profile/bloc/edit_colab_profile_bloc.dart';
+import 'features/profile/bloc/edit_profile_bloc.dart';
 import 'features/statistics/data/statistics_api_repository.dart';
 import 'features/statistics/data/statistics_api_service.dart';
 import 'features/statistics/data/statistics_repository.dart';
@@ -223,7 +223,7 @@ Future<void> main() async {
           ),
           BlocProvider(
             create: (_) =>
-                EditColabProfileBloc(profileRepository: profileRepository),
+                EditProfileBloc(profileRepository: profileRepository),
           ),
           BlocProvider(
             create: (_) =>

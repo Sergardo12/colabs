@@ -3,7 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../home/models/post_model.dart';
-import '../../home/pages/widgets/post_card.dart';
+import '../../home/pages/widgets/home_post_card.dart';
 import '../../profile/bloc/profile_bloc.dart';
 import '../../profile/bloc/profile_state.dart';
 import '../bloc/public_profile_bloc.dart';
@@ -110,7 +110,11 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                   SliverToBoxAdapter(
                     child: AnimatedSwitcher(
                       duration: const Duration(milliseconds: 200),
-                      child: _buildTabContent(state, isOwnProfile),
+                      child: _buildTabContent(
+                        state,
+                        isOwnProfile,
+                        currentUserId,
+                      ),
                     ),
                   ),
                 ],
@@ -124,7 +128,11 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
     );
   }
 
-  Widget _buildTabContent(PublicProfileSuccess state, bool isOwnProfile) {
+  Widget _buildTabContent(
+    PublicProfileSuccess state,
+    bool isOwnProfile,
+    String? currentUserId,
+  ) {
     if (_selectedTab == 0 || _selectedTab == 2) {
       final posts = _selectedTab == 2
           ? (List<PostModel>.from(state.posts)
@@ -182,7 +190,14 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                 top: AppSizes.paddingS,
                 bottom: AppSizes.paddingXL,
               ),
-              children: posts.map((post) => PostCard(post: post)).toList(),
+              children: posts
+                  .map(
+                    (post) => HomePostCard(
+                      post: post,
+                      currentUserId: currentUserId,
+                    ),
+                  )
+                  .toList(),
             ),
         ],
       );

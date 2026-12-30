@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   ForbiddenException,
+  BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm'; // 1. Decorador
 import { Repository } from 'typeorm';  
@@ -142,9 +143,16 @@ export class PostService {
 
     if (!post) throw new NotFoundException('Post no encontrado');
 
+    const comments = post.comments
+      .filter((comment) => comment.status === 'active')
+      .sort(
+        (a, b) =>
+          new Date(b.creationDate).getTime() - new Date(a.creationDate).getTime(),
+      );
+
     return {
       ...toPostPublicView(post, userId),
-      comments: post.comments.map(toPostCommentPublicView),
+      comments: comments.map(toPostCommentPublicView),
     };
   }
 
@@ -201,18 +209,47 @@ export class PostService {
 
     if (!post) throw new NotFoundException('Post no encontrado');
 
+    const text = dto.comment.trim();
+    if (!text || text.length > 500) {
+      throw new BadRequestException(
+        'El comentario debe tener entre 1 y 500 caracteres',
+      );
+    }
+
+    let parentCommentId: string | null = null;
+    if (dto.parentCommentId) {
+      const parent = await this.postCommentRepository.findOne({
+        where: { id: dto.parentCommentId, status: 'active' },
+      });
+
+      if (!parent || parent.status !== 'active' || parent.postId !== postId) {
+        throw new BadRequestException('Comentario padre no válido');
+      }
+
+      parentCommentId = parent.parentCommentId ?? parent.id;
+    }
+
     const comment = this.postCommentRepository.create({
       postId,
       userId,
-      comment: dto.comment,
+      comment: text,
+      parentCommentId,
     });
 
-    return this.postCommentRepository.save(comment);
+    const saved = await this.postCommentRepository.save(comment);
+    const created = await this.postCommentRepository.findOne({
+      where: { id: saved.id },
+      relations: ['user'],
+    });
+
+    if (!created) throw new NotFoundException('Comentario no encontrado');
+
+    return toPostCommentPublicView(created);
   }
 
   async findComments(postId: string) {
     const comments = await this.postCommentRepository.find({
-      where: { postId },
+      where: { postId, status: 'active' },
       relations: ['user'],
       order: { creationDate: 'DESC' },
     });

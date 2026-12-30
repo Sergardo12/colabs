@@ -10,6 +10,7 @@ export function toPostCommentPublicView(comment: PostComment) {
     id: comment.id,
     postId: comment.postId,
     userId: comment.userId,
+    parentCommentId: comment.parentCommentId ?? null,
     comment: comment.comment,
     creationDate: comment.creationDate,
     user: toUserPublicView(comment.user),
@@ -28,7 +29,8 @@ export function toPostPublicView(post: Post, currentUserId: string) {
     creationDate: post.creationDate,
     profileColab: toColabPublicView(post.profileColab),
     likesCount: post.likes?.length ?? 0,
-    commentsCount: post.comments?.length ?? 0,
+    commentsCount:
+      post.comments?.filter((comment) => comment.status === 'active').length ?? 0,
     isLiked: post.likes?.some((like) => like.userId === currentUserId) ?? false,
   };
 }

@@ -22,6 +22,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     on<FeedLoadMoreRequested>(_onFeedLoadMoreRequested);
     on<FeedRefreshRequested>(_onFeedRefreshRequested);
     on<PostLikeToggled>(_onPostLikeToggled);
+    on<HomePostCommentsCountUpdated>(_onPostCommentsCountUpdated);
     on<HomeRatingsRequested>(_onRatingsRequested);
     on<HomeRatingLoaded>(_onRatingLoaded);
   }
@@ -158,6 +159,23 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     } finally {
       _pendingLikeToggles.remove(event.postId);
     }
+  }
+
+  void _onPostCommentsCountUpdated(
+    HomePostCommentsCountUpdated event,
+    Emitter<HomeState> emit,
+  ) {
+    final current = state;
+    if (current is! HomeSuccess) return;
+
+    final index = current.posts.indexWhere((p) => p.id == event.postId);
+    if (index == -1) return;
+
+    final newPosts = List<PostModel>.from(current.posts);
+    newPosts[index] = newPosts[index].copyWith(
+      commentsCount: event.commentsCount,
+    );
+    emit(current.copyWith(posts: newPosts));
   }
 
   void _onRatingsRequested(

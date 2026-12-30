@@ -4,6 +4,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/utils/date_utils.dart';
 import '../../models/post_model.dart';
+import '../../../comments/pages/widgets/comments_bottom_sheet.dart';
 import '../../../chat/bloc/chat_bloc.dart';
 import '../../../chat/bloc/chat_event.dart';
 import 'home_post_media.dart';
@@ -12,12 +13,14 @@ class HomePostCard extends StatelessWidget {
   final PostModel post;
   final String? currentUserId;
   final VoidCallback? onToggleLike;
+  final ValueChanged<int>? onCommentsCountChanged;
 
   const HomePostCard({
     super.key,
     required this.post,
     this.onToggleLike,
     this.currentUserId,
+    this.onCommentsCountChanged,
   });
 
   bool get _isOwnPost => currentUserId != null && post.author.id == currentUserId;
@@ -154,6 +157,11 @@ class HomePostCard extends StatelessWidget {
                       icon: Icons.chat_bubble_outline,
                       label: '${post.commentsCount}',
                       color: context.colors.textSecondary,
+                      onTap: () => showCommentsBottomSheet(
+                        context,
+                        postId: post.id,
+                        onCountChanged: onCommentsCountChanged,
+                      ),
                     ),
                     const Spacer(),
                     if (!_isOwnPost)

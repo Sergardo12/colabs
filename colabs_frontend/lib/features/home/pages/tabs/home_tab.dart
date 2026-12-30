@@ -162,6 +162,12 @@ class _HomeTabState extends State<HomeTab> {
                               onToggleLike: () => context
                                   .read<HomeBloc>()
                                   .add(PostLikeToggled(post.id)),
+                              onCommentsCountChanged: (count) => context
+                                  .read<HomeBloc>()
+                                  .add(HomePostCommentsCountUpdated(
+                                    postId: post.id,
+                                    commentsCount: count,
+                                  )),
                             );
                           }
 

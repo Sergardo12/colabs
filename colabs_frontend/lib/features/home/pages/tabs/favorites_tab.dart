@@ -217,6 +217,12 @@ class _FavoritesTabState extends State<FavoritesTab> {
                 onToggleLike: () => context
                     .read<PostFavoritesBloc>()
                     .add(PostFavoriteToggled(post.id)),
+                onCommentsCountChanged: (count) => context
+                    .read<PostFavoritesBloc>()
+                    .add(PostFavoritesCommentsCountUpdated(
+                      postId: post.id,
+                      commentsCount: count,
+                    )),
               );
             },
           );

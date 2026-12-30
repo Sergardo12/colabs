@@ -16,6 +16,24 @@ class PostFavoritesBloc
         super(PostFavoritesInitial()) {
     on<PostFavoritesLoadRequested>(_onLoadRequested);
     on<PostFavoriteToggled>(_onToggle);
+    on<PostFavoritesCommentsCountUpdated>(_onCommentsCountUpdated);
+  }
+
+  void _onCommentsCountUpdated(
+    PostFavoritesCommentsCountUpdated event,
+    Emitter<PostFavoritesState> emit,
+  ) {
+    final current = state;
+    if (current is! PostFavoritesLoaded) return;
+
+    final index = current.posts.indexWhere((p) => p.id == event.postId);
+    if (index == -1) return;
+
+    final newPosts = List<PostModel>.from(current.posts);
+    newPosts[index] = newPosts[index].copyWith(
+      commentsCount: event.commentsCount,
+    );
+    emit(PostFavoritesLoaded(posts: newPosts));
   }
 
   /// Carga los posts favoritos del usuario

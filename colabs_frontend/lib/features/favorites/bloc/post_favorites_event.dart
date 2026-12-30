@@ -21,3 +21,16 @@ class PostFavoriteToggled extends PostFavoritesEvent {
   @override
   List<Object?> get props => [postId];
 }
+
+class PostFavoritesCommentsCountUpdated extends PostFavoritesEvent {
+  final String postId;
+  final int commentsCount;
+
+  const PostFavoritesCommentsCountUpdated({
+    required this.postId,
+    required this.commentsCount,
+  });
+
+  @override
+  List<Object?> get props => [postId, commentsCount];
+}

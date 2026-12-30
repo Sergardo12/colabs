@@ -195,6 +195,12 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                     (post) => HomePostCard(
                       post: post,
                       currentUserId: currentUserId,
+                      onCommentsCountChanged: (count) => context
+                          .read<PublicProfileBloc>()
+                          .add(PublicProfileCommentsCountUpdated(
+                            postId: post.id,
+                            commentsCount: count,
+                          )),
                     ),
                   )
                   .toList(),

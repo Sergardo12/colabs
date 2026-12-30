@@ -997,6 +997,7 @@ El `DataSource` que usan los comandos está en `src/database/data-source.ts`.
     WHERE approx_location IS NULL AND location IS NOT NULL;
     ```
   - Tabla `device_tokens` (con índice único sobre `token`).
+  - `post_comments.parent_comment_id`: uuid nullable, FK autorreferencial a `post_comments(id)` con `ON DELETE SET NULL` e índice `idx_post_comments_parent_comment_id`.
 
 ---
 

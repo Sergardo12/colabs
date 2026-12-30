@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../home/models/post_model.dart';
 import '../data/public_profile_repository.dart';
 import '../models/public_colab_model.dart';
 import 'public_profile_event.dart';
@@ -11,6 +12,31 @@ class PublicProfileBloc extends Bloc<PublicProfileEvent, PublicProfileState> {
       : _repository = repository,
         super(PublicProfileInitial()) {
     on<PublicProfileLoadRequested>(_onLoadRequested);
+    on<PublicProfileCommentsCountUpdated>(_onCommentsCountUpdated);
+  }
+
+  void _onCommentsCountUpdated(
+    PublicProfileCommentsCountUpdated event,
+    Emitter<PublicProfileState> emit,
+  ) {
+    final current = state;
+    if (current is! PublicProfileSuccess) return;
+
+    final index = current.posts.indexWhere((p) => p.id == event.postId);
+    if (index == -1) return;
+
+    final newPosts = List<PostModel>.from(current.posts);
+    newPosts[index] = newPosts[index].copyWith(
+      commentsCount: event.commentsCount,
+    );
+    emit(
+      PublicProfileSuccess(
+        profile: current.profile,
+        stats: current.stats,
+        posts: newPosts,
+        reviews: current.reviews,
+      ),
+    );
   }
 
   /// Carga el perfil público: header + posts + reseñas

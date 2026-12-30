@@ -30,6 +30,19 @@ class PostLikeToggled extends HomeEvent {
   List<Object?> get props => [postId];
 }
 
+class HomePostCommentsCountUpdated extends HomeEvent {
+  final String postId;
+  final int commentsCount;
+
+  const HomePostCommentsCountUpdated({
+    required this.postId,
+    required this.commentsCount,
+  });
+
+  @override
+  List<Object?> get props => [postId, commentsCount];
+}
+
 class HomeRatingsRequested extends HomeEvent {
   final List<String> profileColabIds;
   final bool invalidateCache;

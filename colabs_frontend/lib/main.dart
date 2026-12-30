@@ -36,6 +36,8 @@ import 'features/statistics/data/statistics_repository.dart';
 import 'features/service_history/data/service_history_api_repository.dart';
 import 'features/service_history/data/service_history_api_service.dart';
 import 'features/service_history/data/service_history_repository.dart';
+import 'features/comments/data/comments_repository.dart';
+import 'features/comments/data/comments_service.dart';
 import 'features/chat/bloc/chat_bloc.dart';
 import 'features/chat/data/chat_repository.dart';
 import 'features/chat/data/chat_service.dart';
@@ -151,6 +153,10 @@ Future<void> main() async {
     secureStorage: secureStorage,
   );
 
+  // Comentarios de posts
+  final commentsService = CommentsService(dio);
+  final commentsRepository = CommentsRepository(commentsService);
+
   // Notificaciones
   final notificationService = NotificationService(dio);
   final notificationRepository = NotificationRepository(
@@ -190,6 +196,7 @@ Future<void> main() async {
         RepositoryProvider<ServiceHistoryRepository>(
           create: (_) => serviceHistoryRepository,
         ),
+        RepositoryProvider<CommentsRepository>(create: (_) => commentsRepository),
       ],
       child: MultiBlocProvider(
         providers: [

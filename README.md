@@ -705,6 +705,8 @@ La ubicación del colaborador nunca toca PostgreSQL. Se guarda en Redis con la c
 
 ## Variables de entorno
 
+### Backend (`.env` en la raíz)
+
 Copia `.env.example` a `.env` y completa los valores:
 
 ```env
@@ -746,9 +748,9 @@ B2_PUBLIC_BASE_URL=
 
 # Firebase (push) — ruta DENTRO del contenedor del JSON de la cuenta de servicio
 FIREBASE_CREDENTIALS_PATH=/secrets/firebase-service-account.json
+```
 
 Toda variable nueva también debe listarse en environment del servicio backend en docker-compose.yml.
-```
 
 ### Credenciales de Firebase (push)
 
@@ -839,18 +841,20 @@ uuid
 ## Dependencias del frontend (Flutter)
 
 ```yaml
-# Instaladas actualmente
+# Instaladas actualmente (mapa/ubicación)
 flutter_bloc: ^8.1.6
 equatable: ^2.0.5
 dio: ^5.7.0
 flutter_secure_storage: ^9.2.2
 smooth_page_indicator: ^1.2.0+3
 google_sign_in: ^6.2.2
+google_maps_flutter: ^2.20.1
+geolocator: 14.0.2
+geocoding: ^5.1.0
+google_places_sdk_plus: ^1.1.0
 
 # image_picker, flutter_image_compress → selección y compresión de imágenes antes de subir a B2
-# google_maps_flutter, geolocator, geocoding → mapa y ubicación
 # socket_io_client → chat en tiempo real
-# image_picker → subida de imágenes
 # firebase_messaging → notificaciones push (pendiente)
 # flutter_facebook_auth, sign_in_with_apple → auth social pendiente
 # shared_preferences, intl, uuid → utilidades generales
@@ -895,7 +899,7 @@ google_sign_in: ^6.2.2
 - [ ] Eliminación de cuenta (requisito de Google Play y App Store)
 - [ ] Módulo de interacción, rachas y puntuación
 - [ ] Módulo de suscripción
-- [ ] Google Maps — la migración es de Flutter; el backend no llama a APIs de mapas
+- [x] Google Maps — mapa y autocompletado migrados en Flutter (Android); el backend no llama a APIs de mapas
 - [ ] Panel de administración
 
 ### Frontend (Flutter)
@@ -924,21 +928,21 @@ google_sign_in: ^6.2.2
 - [x] Chat en tiempo real (WebSocket + Socket.io)
 - [x] Flujo B completo — consulta desde post, oferta y aceptación
 - [x] Flujo A — pantalla de mapa con solicitud por ubicación
-- [x] Flujo C — re-solicitar desde historial con mapa y geocoding
+- [x] Flujo C — re-solicitar desde historial con mapa y geocoding (Google Maps)
 - [x] Pantallas de soporte (help center, reporte, sugerencia, contacto)
 - [x] Detalle de solicitud con mapa de fondo
 - [x] Lista de conversaciones con interlocutor correcto
 - [x] Burbujas de mensaje estilo WhatsApp
 - [x] Botón central — solicitud tipo InDriver
-- [ ] Historial de servicios
+- [x] Historial de servicios
 - [x] Favoritos
 - [x] Posts favoritos — like en feed y sección "Publicaciones" en tab Favoritos
 - [x] Vista de estadísticas (barras, total, tasa, promedio y meta mensual)
 - [ ] Notificaciones
 - [x] Vista pública de colaborador
 - [ ] Subida de imágenes (BackBlaze B2)
-- [ ] Modulo de categorias de servicios
-- [ ] Nueva paleta de colores fijos
+- [x] Modulo de categorias de servicios
+- [x] Nueva paleta de colores fijos
 - [ ] Panel de administración
 
 ---
@@ -951,7 +955,6 @@ google_sign_in: ^6.2.2
 | currentUserId via ProfileBloc en router | Frágil si perfil no cargado | Baja |
 | withOpacity deprecado (~45 usos) | Warning de lint | Baja |
 | Cruce de datos en Flutter para ícono de mensaje | Performance — backend debería devolver conversationId en my-requests | Media |
-| Google Maps — migrar desde OpenStreetMap (mapa y Nominatim) | Mejor cobertura en Perú; los resultados de Geocoding/Directions de Google no pueden mostrarse sobre un mapa que no sea de Google | Alta |
 | Validar en POST /posts que las URLs de media pertenezcan al usuario | Seguridad — hoy se acepta cualquier URL | Alta |
 | Validar el avatar y el DNI subidos (tipo y propietario) | Seguridad | Alta |
 | Regla de lifecycle para uploads huérfanos en B2 | Costo de almacenamiento | Media |

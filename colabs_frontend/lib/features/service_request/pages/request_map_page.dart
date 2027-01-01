@@ -321,7 +321,7 @@ class _RequestMapPageState extends State<RequestMapPage>
                   ),
                 );
               }
-              final panelHeight = MediaQuery.sizeOf(context).height * 0.365;
+              final panelHeight = MediaQuery.sizeOf(context).height * 0.40;
               final keyboard = MediaQuery.viewInsetsOf(context).bottom;
               final maxPanelHeight = MediaQuery.sizeOf(context).height -
                   MediaQuery.paddingOf(context).top -

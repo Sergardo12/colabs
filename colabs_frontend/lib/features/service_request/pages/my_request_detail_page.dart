@@ -264,32 +264,31 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage>
                     onMapCreated: (controller) {
                       _mapController = controller;
                     },
-                      onCameraMove: _isRequestMode
-                          ? (position) {
-                              if (_programmaticMove) return;
-                              context.read<RequestMapBloc>().add(
-                                    MapCameraMoved(
-                                      lat: position.target.latitude,
-                                      lng: position.target.longitude,
-                                    ),
-                                  );
-                            }
-                          : null,
-                      onCameraIdle: _isRequestMode
-                          ? () {
-                              _programmaticMove = false;
-                              _cameraIdleDebounce?.cancel();
-                              _cameraIdleDebounce = Timer(
-                                const Duration(milliseconds: 250),
-                                () {
-                                  if (!mounted) return;
-                                  context
-                                      .read<RequestMapBloc>()
-                                      .add(const MapCameraIdle());
-                                },
-                              );
-                            }
-                          : null,
+                      onCameraMove: (position) {
+                        if (!_isRequestMode || _programmaticMove) return;
+                        context.read<RequestMapBloc>().add(
+                              MapCameraMoved(
+                                lat: position.target.latitude,
+                                lng: position.target.longitude,
+                              ),
+                            );
+                      },
+                      onCameraIdle: () {
+                        _programmaticMove = false;
+                        if (!_isRequestMode) return;
+                        _cameraIdleDebounce?.cancel();
+                        _cameraIdleDebounce = Timer(
+                          const Duration(milliseconds: 250),
+                          () {
+                            if (!mounted || !_isRequestMode) return;
+                            final state = context.read<RequestMapBloc>().state;
+                            if (!state.reverseGeocodeOnIdle) return;
+                            context
+                                .read<RequestMapBloc>()
+                                .add(const MapCameraIdle());
+                          },
+                        );
+                      },
                     zoomControlsEnabled: false,
                     mapToolbarEnabled: false,
                     myLocationButtonEnabled: false,

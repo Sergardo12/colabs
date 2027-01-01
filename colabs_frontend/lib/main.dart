@@ -45,6 +45,8 @@ import 'features/chat/data/chat_socket_service.dart';
 import 'features/service_request/bloc/service_request_bloc.dart';
 import 'features/service_request/data/service_request_repository.dart';
 import 'features/service_request/data/service_request_service.dart';
+import 'features/service_request/data/map_geocoding_service.dart';
+import 'features/service_request/data/places_autocomplete_service.dart';
 import 'features/service_request/bloc/request_map_bloc.dart';
 import 'features/favorites/bloc/favorites_bloc.dart';
 import 'features/favorites/data/favorite_repository.dart';
@@ -131,6 +133,9 @@ Future<void> main() async {
     service: serviceRequestService,
     secureStorage: secureStorage,
   );
+  final mapGeocodingService = MapGeocodingService();
+  final placesAutocompleteService = PlacesAutocompleteService();
+  final locationService = LocationService();
 
   // Public Profile
   final publicProfileRepository = PublicProfileRepository(
@@ -219,7 +224,7 @@ Future<void> main() async {
           BlocProvider(
             create: (_) => AvailabilityBloc(
               repository: availabilityRepository,
-              locationService: LocationService(),
+              locationService: locationService,
             ),
           ),
           BlocProvider(
@@ -256,7 +261,16 @@ Future<void> main() async {
             ),
           ),
           BlocProvider(
-            create: (_) => RequestMapBloc(repository: becomeColabRepository),
+            create: (_) => RequestMapBloc(
+              repository: becomeColabRepository,
+              geocodingService: mapGeocodingService,
+              placesService: placesAutocompleteService,
+              currentLocationProvider: () async {
+                final point = await locationService.getCurrentPosition();
+                if (point == null) return null;
+                return (lat: point.lat, lng: point.lng);
+              },
+            ),
           ),
           BlocProvider(
             create: (_) => NotificationBloc(

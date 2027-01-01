@@ -34,7 +34,12 @@ class MapStarted extends RequestMapEvent {
 }
 
 class CurrentLocationRequested extends RequestMapEvent {
-  const CurrentLocationRequested();
+  final bool force;
+
+  const CurrentLocationRequested({this.force = false});
+
+  @override
+  List<Object?> get props => [force];
 }
 
 class MapCameraMoved extends RequestMapEvent {
@@ -68,4 +73,19 @@ class SuggestionSelected extends RequestMapEvent {
 
   @override
   List<Object?> get props => [placeId, fullText];
+}
+
+enum LocationSettingsTarget { app, system }
+
+class LocationSettingsRequested extends RequestMapEvent {
+  final LocationSettingsTarget target;
+
+  const LocationSettingsRequested(this.target);
+
+  @override
+  List<Object?> get props => [target];
+}
+
+class LocationSettingsReturned extends RequestMapEvent {
+  const LocationSettingsReturned();
 }

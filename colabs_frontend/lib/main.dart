@@ -265,11 +265,7 @@ Future<void> main() async {
               repository: becomeColabRepository,
               geocodingService: mapGeocodingService,
               placesService: placesAutocompleteService,
-              currentLocationProvider: () async {
-                final point = await locationService.getCurrentPosition();
-                if (point == null) return null;
-                return (lat: point.lat, lng: point.lng);
-              },
+              locationService: locationService,
             ),
           ),
           BlocProvider(

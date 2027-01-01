@@ -15,6 +15,7 @@ import '../bloc/service_request_bloc.dart';
 import '../bloc/service_request_event.dart';
 import '../bloc/service_request_state.dart';
 import '../models/service_request_model.dart';
+import 'widgets/center_pin.dart';
 
 class MyRequestDetailPage extends StatefulWidget {
   final ServiceRequestModel request;
@@ -25,7 +26,8 @@ class MyRequestDetailPage extends StatefulWidget {
   State<MyRequestDetailPage> createState() => _MyRequestDetailPageState();
 }
 
-class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
+class _MyRequestDetailPageState extends State<MyRequestDetailPage>
+    with WidgetsBindingObserver {
   GoogleMapController? _mapController;
   final TextEditingController _directionCtrl = TextEditingController();
   final TextEditingController _descCtrl = TextEditingController();
@@ -33,6 +35,7 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
   bool _isRequestMode = false;
   Timer? _cameraIdleDebounce;
   bool _ignoreAddressChange = false;
+  bool _programmaticMove = false;
   int _lastCameraMoveId = 0;
   late final double _initialLat;
   late final double _initialLng;
@@ -40,6 +43,7 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _directionCtrl.text = widget.request.direction;
     _descCtrl.text = '';
 
@@ -55,7 +59,15 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      context.read<RequestMapBloc>().add(const LocationSettingsReturned());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _cameraIdleDebounce?.cancel();
     _directionCtrl.dispose();
     _descCtrl.dispose();
@@ -68,6 +80,8 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
     final bloc = context.read<RequestMapBloc>();
     bloc.add(
       MapStarted(
+        initialLat: _initialLat,
+        initialLng: _initialLng,
         prefilledDirection: widget.request.direction,
         fetchCurrentLocation: false,
       ),
@@ -84,6 +98,7 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
     final lat = state.cameraTargetLat;
     final lng = state.cameraTargetLng;
     if (lat == null || lng == null) return;
+    _programmaticMove = true;
     _mapController?.animateCamera(
       CameraUpdate.newCameraPosition(
         CameraPosition(target: LatLng(lat, lng), zoom: state.cameraZoom),
@@ -119,6 +134,17 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
       );
       return;
     }
+    if (!mapState.canSubmit) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            mapState.submitBlockReason ??
+                'Confirma el punto moviendo el pin o eligiendo una sugerencia.',
+          ),
+        ),
+      );
+      return;
+    }
 
     final profileColabId = widget.request.acceptedProposal?.profileColabId;
     context.read<ServiceRequestBloc>().add(
@@ -131,6 +157,33 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
             profileColabId: profileColabId,
           ),
         );
+  }
+
+  SnackBarAction? _locationAction(RequestMapState state) {
+    switch (state.locationAction) {
+      case LocationAction.retry:
+        return SnackBarAction(
+          label: 'Reintentar',
+          onPressed: () =>
+              context.read<RequestMapBloc>().add(const CurrentLocationRequested()),
+        );
+      case LocationAction.openAppSettings:
+        return SnackBarAction(
+          label: 'Abrir ajustes',
+          onPressed: () => context
+              .read<RequestMapBloc>()
+              .add(const LocationSettingsRequested(LocationSettingsTarget.app)),
+        );
+      case LocationAction.openLocationSettings:
+        return SnackBarAction(
+          label: 'Activar GPS',
+          onPressed: () => context.read<RequestMapBloc>().add(
+                const LocationSettingsRequested(LocationSettingsTarget.system),
+              ),
+        );
+      case LocationAction.none:
+        return null;
+    }
   }
 
   @override
@@ -168,7 +221,9 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
         extendBodyBehindAppBar: true,
         body: BlocConsumer<RequestMapBloc, RequestMapState>(
           listenWhen: (p, c) =>
-              c.cameraMoveId != p.cameraMoveId || c.address != p.address,
+              c.cameraMoveId != p.cameraMoveId ||
+              c.address != p.address ||
+              c.infoMessageId != p.infoMessageId,
           listener: (context, state) {
             if (state.cameraMoveId != _lastCameraMoveId) {
               _lastCameraMoveId = state.cameraMoveId;
@@ -176,6 +231,14 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
             }
             if (_isRequestMode) {
               _syncDirectionText(state.address);
+            }
+            if (_isRequestMode &&
+                state.infoMessage != null &&
+                state.infoMessage!.isNotEmpty) {
+              final action = _locationAction(state);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(state.infoMessage!), action: action),
+              );
             }
           },
           builder: (context, mapState) {
@@ -201,28 +264,32 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
                     onMapCreated: (controller) {
                       _mapController = controller;
                     },
-                    onCameraMove: _isRequestMode
-                        ? (position) {
-                            context.read<RequestMapBloc>().add(
-                                  MapCameraMoved(
-                                    lat: position.target.latitude,
-                                    lng: position.target.longitude,
-                                  ),
-                                );
-                          }
-                        : null,
-                    onCameraIdle: _isRequestMode
-                        ? () {
-                            _cameraIdleDebounce?.cancel();
-                            _cameraIdleDebounce = Timer(
-                              const Duration(milliseconds: 250),
-                              () {
-                                if (!mounted) return;
-                                context.read<RequestMapBloc>().add(const MapCameraIdle());
-                              },
-                            );
-                          }
-                        : null,
+                      onCameraMove: _isRequestMode
+                          ? (position) {
+                              if (_programmaticMove) return;
+                              context.read<RequestMapBloc>().add(
+                                    MapCameraMoved(
+                                      lat: position.target.latitude,
+                                      lng: position.target.longitude,
+                                    ),
+                                  );
+                            }
+                          : null,
+                      onCameraIdle: _isRequestMode
+                          ? () {
+                              _programmaticMove = false;
+                              _cameraIdleDebounce?.cancel();
+                              _cameraIdleDebounce = Timer(
+                                const Duration(milliseconds: 250),
+                                () {
+                                  if (!mounted) return;
+                                  context
+                                      .read<RequestMapBloc>()
+                                      .add(const MapCameraIdle());
+                                },
+                              );
+                            }
+                          : null,
                     zoomControlsEnabled: false,
                     mapToolbarEnabled: false,
                     myLocationButtonEnabled: false,
@@ -237,11 +304,26 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
                 if (_isRequestMode)
                   Positioned.fill(
                     child: IgnorePointer(
-                      child: Align(
-                        alignment: const Alignment(0, -0.3),
-                        child: Icon(Icons.location_pin,
-                            color: context.colors.primary, size: 48),
+                      child: Center(
+                        child: Transform.translate(
+                          offset: const Offset(0, -22),
+                          child: CenterPin(color: context.colors.primary, size: 44),
+                        ),
                       ),
+                    ),
+                  ),
+                if (_isRequestMode)
+                  Positioned(
+                    right: 16,
+                    bottom: 380,
+                    child: FloatingActionButton.small(
+                      heroTag: 'detail-my-location',
+                      onPressed: () => context
+                          .read<RequestMapBloc>()
+                          .add(const CurrentLocationRequested(force: true)),
+                      backgroundColor: context.colors.surface,
+                      child:
+                          Icon(Icons.my_location, color: context.colors.primary),
                     ),
                   ),
                 Positioned(
@@ -449,6 +531,18 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
                                   ),
                                   textAlign: TextAlign.center,
                                 ),
+                                if (mapState.submitBlockReason != null) ...[
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    mapState.submitBlockReason!,
+                                    style: const TextStyle(
+                                      color: Color(0xFFC45D00),
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ],
                                 const SizedBox(height: AppSizes.paddingM),
                                 Row(
                                   children: [
@@ -464,7 +558,9 @@ class _MyRequestDetailPageState extends State<MyRequestDetailPage> {
                                         builder: (context, state) {
                                           final isLoading = state is ServiceRequestCreating;
                                           return ElevatedButton(
-                                            onPressed: isLoading ? null : () => _onSubmit(mapState),
+                                            onPressed: isLoading || !mapState.canSubmit
+                                                ? null
+                                                : () => _onSubmit(mapState),
                                             style: ElevatedButton.styleFrom(
                                               disabledBackgroundColor:
                                                   isLoading ? context.colors.primary : null,

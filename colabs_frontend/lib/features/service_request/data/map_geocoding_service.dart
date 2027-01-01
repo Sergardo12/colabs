@@ -1,13 +1,17 @@
 import 'package:geocoding/geocoding.dart';
 
 class MapGeocodingService {
-  final Geocoding _geocoding = Geocoding();
+  final Geocoding? _geocoding;
+
+  MapGeocodingService({Geocoding? geocoding}) : _geocoding = geocoding;
+
+  Geocoding get _resolved => _geocoding ?? Geocoding();
 
   Future<String?> getAddressFromCoordinates({
     required double lat,
     required double lng,
   }) async {
-    final placemarks = await _geocoding.placemarkFromCoordinates(lat, lng);
+    final placemarks = await _resolved.placemarkFromCoordinates(lat, lng);
     if (placemarks.isEmpty) return null;
     return _formatPlacemark(placemarks.first);
   }
@@ -15,7 +19,7 @@ class MapGeocodingService {
   Future<({double lat, double lng, String address})?> getLocationFromAddress(
     String query,
   ) async {
-    final locations = await _geocoding.locationFromAddress(query);
+    final locations = await _resolved.locationFromAddress(query);
     if (locations.isEmpty) return null;
     final location = locations.first;
     final address = await getAddressFromCoordinates(

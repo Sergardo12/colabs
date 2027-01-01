@@ -4,6 +4,17 @@ import '../models/address_suggestion.dart';
 
 enum OccupationsStatus { initial, loading, loaded, error }
 
+enum LocationIssue {
+  none,
+  approximate,
+  serviceDisabled,
+  permissionDenied,
+  permissionDeniedForever,
+  unavailable,
+}
+
+enum LocationAction { none, retry, openAppSettings, openLocationSettings }
+
 class RequestMapState extends Equatable {
   static const double limaLat = -12.046373;
   static const double limaLng = -77.042754;
@@ -27,6 +38,12 @@ class RequestMapState extends Equatable {
   final bool hasUserInteracted;
   final bool gpsResolved;
   final bool usingFallbackLocation;
+  final LocationIssue locationIssue;
+  final bool awaitingLocationSettings;
+  final bool requiresConfirmedPoint;
+  final String? submitBlockReason;
+  final bool reverseGeocodeOnIdle;
+  final bool showMap;
 
   const RequestMapState({
     this.occupationsStatus = OccupationsStatus.initial,
@@ -48,7 +65,30 @@ class RequestMapState extends Equatable {
     this.hasUserInteracted = false,
     this.gpsResolved = false,
     this.usingFallbackLocation = false,
+    this.locationIssue = LocationIssue.none,
+    this.awaitingLocationSettings = false,
+    this.requiresConfirmedPoint = false,
+    this.submitBlockReason,
+    this.reverseGeocodeOnIdle = false,
+    this.showMap = false,
   });
+
+  bool get canSubmit => !requiresConfirmedPoint;
+
+  LocationAction get locationAction {
+    switch (locationIssue) {
+      case LocationIssue.approximate:
+      case LocationIssue.permissionDeniedForever:
+        return LocationAction.openAppSettings;
+      case LocationIssue.serviceDisabled:
+        return LocationAction.openLocationSettings;
+      case LocationIssue.permissionDenied:
+      case LocationIssue.unavailable:
+        return LocationAction.retry;
+      case LocationIssue.none:
+        return LocationAction.none;
+    }
+  }
 
   RequestMapState copyWith({
     OccupationsStatus? occupationsStatus,
@@ -72,6 +112,13 @@ class RequestMapState extends Equatable {
     bool? hasUserInteracted,
     bool? gpsResolved,
     bool? usingFallbackLocation,
+    LocationIssue? locationIssue,
+    bool? awaitingLocationSettings,
+    bool? requiresConfirmedPoint,
+    String? submitBlockReason,
+    bool clearSubmitBlockReason = false,
+    bool? reverseGeocodeOnIdle,
+    bool? showMap,
   }) {
     return RequestMapState(
       occupationsStatus: occupationsStatus ?? this.occupationsStatus,
@@ -96,6 +143,16 @@ class RequestMapState extends Equatable {
       gpsResolved: gpsResolved ?? this.gpsResolved,
       usingFallbackLocation:
           usingFallbackLocation ?? this.usingFallbackLocation,
+      locationIssue: locationIssue ?? this.locationIssue,
+      awaitingLocationSettings:
+          awaitingLocationSettings ?? this.awaitingLocationSettings,
+      requiresConfirmedPoint:
+          requiresConfirmedPoint ?? this.requiresConfirmedPoint,
+      submitBlockReason: clearSubmitBlockReason
+          ? null
+          : (submitBlockReason ?? this.submitBlockReason),
+      reverseGeocodeOnIdle: reverseGeocodeOnIdle ?? this.reverseGeocodeOnIdle,
+      showMap: showMap ?? this.showMap,
     );
   }
 
@@ -120,6 +177,12 @@ class RequestMapState extends Equatable {
         hasUserInteracted,
         gpsResolved,
         usingFallbackLocation,
+        locationIssue,
+        awaitingLocationSettings,
+        requiresConfirmedPoint,
+        submitBlockReason,
+        reverseGeocodeOnIdle,
+        showMap,
       ];
 }
 
@@ -132,8 +195,8 @@ class RequestMapOccupationsLoading extends RequestMapState {
 }
 
 class RequestMapOccupationsLoaded extends RequestMapState {
-  const RequestMapOccupationsLoaded({required List<OccupationItem> occupations})
-      : super(occupationsStatus: OccupationsStatus.loaded, occupations: occupations);
+  const RequestMapOccupationsLoaded({required super.occupations})
+      : super(occupationsStatus: OccupationsStatus.loaded);
 }
 
 class RequestMapError extends RequestMapState {

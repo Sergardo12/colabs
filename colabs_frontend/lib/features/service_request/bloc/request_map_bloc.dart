@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:rxdart/rxdart.dart';
+import '../../../core/services/location_service.dart';
 import '../../profile/data/become_colab_repository.dart';
 import '../data/map_geocoding_service.dart';
 import '../data/places_autocomplete_service.dart';
@@ -17,18 +18,19 @@ class RequestMapBloc extends Bloc<RequestMapEvent, RequestMapState> {
   final BecomeColabRepository _repository;
   final MapGeocodingService _geocodingService;
   final PlacesAutocompleteService _placesService;
-  final Future<({double lat, double lng})?> Function() _currentLocationProvider;
+  final LocationService _locationService;
+
+  bool _forceAfterSettings = false;
 
   RequestMapBloc({
     required BecomeColabRepository repository,
     required MapGeocodingService geocodingService,
     required PlacesAutocompleteService placesService,
-    required Future<({double lat, double lng})?> Function()
-        currentLocationProvider,
+    required LocationService locationService,
   })  : _repository = repository,
         _geocodingService = geocodingService,
         _placesService = placesService,
-        _currentLocationProvider = currentLocationProvider,
+        _locationService = locationService,
         super(const RequestMapState()) {
     on<OccupationsLoadRequested>(_onOccupationsLoadRequested);
     on<MapStarted>(_onMapStarted);
@@ -40,6 +42,8 @@ class RequestMapBloc extends Bloc<RequestMapEvent, RequestMapState> {
       transformer: _debounce(const Duration(milliseconds: 450)),
     );
     on<SuggestionSelected>(_onSuggestionSelected);
+    on<LocationSettingsRequested>(_onLocationSettingsRequested);
+    on<LocationSettingsReturned>(_onLocationSettingsReturned);
   }
 
   Future<void> _onOccupationsLoadRequested(
@@ -64,10 +68,70 @@ class RequestMapBloc extends Bloc<RequestMapEvent, RequestMapState> {
     MapStarted event,
     Emitter<RequestMapState> emit,
   ) async {
-    final hasInitialCoords = event.initialLat != null && event.initialLng != null;
+    _forceAfterSettings = false;
+    final hasInitialCoords =
+        event.initialLat != null && event.initialLng != null;
     final initialLat = event.initialLat ?? RequestMapState.limaLat;
     final initialLng = event.initialLng ?? RequestMapState.limaLng;
     final prefilled = (event.prefilledDirection ?? '').trim();
+
+    if (!hasInitialCoords && event.fetchCurrentLocation) {
+      emit(
+        state.copyWith(
+          pinLat: initialLat,
+          pinLng: initialLng,
+          clearCameraTarget: true,
+          cameraZoom: 13,
+          address: prefilled,
+          loadingAddress: false,
+          loadingLocation: true,
+          loadingSuggestions: false,
+          suggestions: const <AddressSuggestion>[],
+          showSuggestions: false,
+          gpsResolved: false,
+          usingFallbackLocation: false,
+          clearInfoMessage: true,
+          hasUserInteracted: false,
+          locationIssue: LocationIssue.none,
+          awaitingLocationSettings: false,
+          requiresConfirmedPoint: false,
+          clearSubmitBlockReason: true,
+          reverseGeocodeOnIdle: false,
+          showMap: false,
+        ),
+      );
+      add(const CurrentLocationRequested());
+      return;
+    }
+
+    if (prefilled.isNotEmpty) {
+      emit(
+        state.copyWith(
+          pinLat: initialLat,
+          pinLng: initialLng,
+          clearCameraTarget: true,
+          cameraZoom: 13,
+          address: prefilled,
+          loadingAddress: true,
+          loadingLocation: false,
+          loadingSuggestions: false,
+          suggestions: const <AddressSuggestion>[],
+          showSuggestions: false,
+          gpsResolved: false,
+          usingFallbackLocation: false,
+          clearInfoMessage: true,
+          hasUserInteracted: false,
+          locationIssue: LocationIssue.none,
+          awaitingLocationSettings: false,
+          requiresConfirmedPoint: false,
+          clearSubmitBlockReason: true,
+          reverseGeocodeOnIdle: false,
+          showMap: false,
+        ),
+      );
+      await _centerOnAddress(prefilled, emit, keepAddress: prefilled);
+      return;
+    }
 
     emit(
       state.copyWith(
@@ -75,7 +139,7 @@ class RequestMapBloc extends Bloc<RequestMapEvent, RequestMapState> {
         pinLng: initialLng,
         cameraTargetLat: initialLat,
         cameraTargetLng: initialLng,
-        cameraZoom: 15,
+        cameraZoom: hasInitialCoords ? 15 : 13,
         cameraMoveId: state.cameraMoveId + 1,
         address: prefilled,
         loadingAddress: false,
@@ -83,80 +147,180 @@ class RequestMapBloc extends Bloc<RequestMapEvent, RequestMapState> {
         loadingSuggestions: false,
         suggestions: const <AddressSuggestion>[],
         showSuggestions: false,
-        gpsResolved: false,
+        gpsResolved: hasInitialCoords,
         usingFallbackLocation: false,
         clearInfoMessage: true,
-        hasUserInteracted: hasInitialCoords || prefilled.isNotEmpty,
+        hasUserInteracted: false,
+        locationIssue: LocationIssue.none,
+        awaitingLocationSettings: false,
+        requiresConfirmedPoint: false,
+        clearSubmitBlockReason: true,
+        reverseGeocodeOnIdle: false,
+        showMap: hasInitialCoords,
       ),
     );
 
     if (hasInitialCoords) {
-      add(const MapCameraIdle());
+      if (prefilled.isEmpty) {
+        emit(state.copyWith(reverseGeocodeOnIdle: true));
+        add(const MapCameraIdle());
+      }
       return;
     }
 
-    if (prefilled.isNotEmpty) {
-      await _centerOnAddress(prefilled, emit, keepAddress: prefilled);
-      return;
-    }
-
-    if (event.fetchCurrentLocation) {
-      add(const CurrentLocationRequested());
-    }
+    emit(state.copyWith(showMap: true));
   }
 
   Future<void> _onCurrentLocationRequested(
     CurrentLocationRequested event,
     Emitter<RequestMapState> emit,
   ) async {
-    emit(state.copyWith(loadingLocation: true, clearInfoMessage: true));
-    try {
-      final position = await _currentLocationProvider()
-          .timeout(const Duration(seconds: 8));
-      if (position == null) {
-        _emitFallback(emit, 'Activa el GPS para usar tu ubicación actual.');
+    final canApply = event.force ||
+        !state.hasUserInteracted ||
+        state.usingFallbackLocation;
+    if (!canApply) {
+      emit(state.copyWith(loadingLocation: false));
+      return;
+    }
+
+    _forceAfterSettings = event.force;
+    emit(
+      state.copyWith(
+        loadingLocation: true,
+        clearInfoMessage: true,
+        locationIssue: LocationIssue.none,
+      ),
+    );
+
+    final result = await _locationService.getCurrentLocationForMap(
+      timeout: const Duration(seconds: 10),
+    );
+
+    final canApplyAfter = event.force ||
+        !state.hasUserInteracted ||
+        state.usingFallbackLocation;
+    if (!canApplyAfter) {
+      emit(state.copyWith(loadingLocation: false));
+      return;
+    }
+
+    switch (result.status) {
+      case LocationAccessStatus.precise:
+        final point = result.point!;
+        emit(
+          state.copyWith(
+            pinLat: point.lat,
+            pinLng: point.lng,
+            cameraTargetLat: point.lat,
+            cameraTargetLng: point.lng,
+            cameraZoom: 16,
+            cameraMoveId: state.cameraMoveId + 1,
+            loadingLocation: false,
+            gpsResolved: true,
+            usingFallbackLocation: false,
+            hasUserInteracted: false,
+            locationIssue: LocationIssue.none,
+            requiresConfirmedPoint: false,
+            clearSubmitBlockReason: true,
+            clearInfoMessage: true,
+            reverseGeocodeOnIdle: true,
+            showMap: true,
+          ),
+        );
+        add(const MapCameraIdle());
         return;
-      }
-      if (state.hasUserInteracted && !state.usingFallbackLocation) {
-        emit(state.copyWith(loadingLocation: false, gpsResolved: true));
+      case LocationAccessStatus.approximate:
+        final point = result.point!;
+        emit(
+          state.copyWith(
+            pinLat: point.lat,
+            pinLng: point.lng,
+            cameraTargetLat: point.lat,
+            cameraTargetLng: point.lng,
+            cameraZoom: 16,
+            cameraMoveId: state.cameraMoveId + 1,
+            address: '',
+            loadingLocation: false,
+            loadingAddress: false,
+            gpsResolved: true,
+            usingFallbackLocation: false,
+            hasUserInteracted: false,
+            locationIssue: LocationIssue.approximate,
+            requiresConfirmedPoint: true,
+            submitBlockReason:
+                'Ubicación aproximada. Ajusta el pin o elige una sugerencia para confirmar el punto.',
+            infoMessage: 'Ubicación aproximada, ajusta el pin',
+            infoMessageId: state.infoMessageId + 1,
+            reverseGeocodeOnIdle: false,
+            showMap: true,
+          ),
+        );
         return;
-      }
-      emit(
-        state.copyWith(
-          pinLat: position.lat,
-          pinLng: position.lng,
-          cameraTargetLat: position.lat,
-          cameraTargetLng: position.lng,
-          cameraZoom: 15,
-          cameraMoveId: state.cameraMoveId + 1,
-          loadingLocation: false,
-          gpsResolved: true,
-          usingFallbackLocation: false,
-          hasUserInteracted: false,
-          clearInfoMessage: true,
-        ),
-      );
-      add(const MapCameraIdle());
-    } catch (_) {
-      _emitFallback(emit, 'No se pudo obtener tu ubicación. Se usó Lima como referencia.');
+      case LocationAccessStatus.serviceDisabled:
+        _emitFallback(
+          emit,
+          message: 'Activa la ubicación (GPS) para usar tu ubicación actual.',
+          issue: LocationIssue.serviceDisabled,
+          force: event.force,
+        );
+        return;
+      case LocationAccessStatus.permissionDenied:
+        _emitFallback(
+          emit,
+          message: 'Permiso de ubicación denegado. Puedes reintentar.',
+          issue: LocationIssue.permissionDenied,
+          force: event.force,
+        );
+        return;
+      case LocationAccessStatus.permissionDeniedForever:
+        _emitFallback(
+          emit,
+          message:
+              'Permiso de ubicación denegado permanentemente. Actívalo en ajustes.',
+          issue: LocationIssue.permissionDeniedForever,
+          force: event.force,
+        );
+        return;
+      case LocationAccessStatus.unavailable:
+        _emitFallback(
+          emit,
+          message:
+              'No se pudo obtener tu ubicación. Se usó Lima como referencia.',
+          issue: LocationIssue.unavailable,
+          force: event.force,
+        );
+        return;
     }
   }
 
-  void _emitFallback(Emitter<RequestMapState> emit, String message) {
-    final shouldMoveCamera = !state.hasUserInteracted;
+  void _emitFallback(
+    Emitter<RequestMapState> emit, {
+    required String message,
+    required LocationIssue issue,
+    bool force = false,
+  }) {
+    final moveToLima = !state.hasUserInteracted;
     emit(
       state.copyWith(
         loadingLocation: false,
         gpsResolved: true,
-        usingFallbackLocation: shouldMoveCamera,
-        pinLat: shouldMoveCamera ? RequestMapState.limaLat : null,
-        pinLng: shouldMoveCamera ? RequestMapState.limaLng : null,
-        cameraTargetLat: shouldMoveCamera ? RequestMapState.limaLat : null,
-        cameraTargetLng: shouldMoveCamera ? RequestMapState.limaLng : null,
-        cameraZoom: shouldMoveCamera ? 13 : null,
-        cameraMoveId: shouldMoveCamera ? state.cameraMoveId + 1 : null,
+        usingFallbackLocation: moveToLima,
+        pinLat: moveToLima ? RequestMapState.limaLat : null,
+        pinLng: moveToLima ? RequestMapState.limaLng : null,
+        cameraTargetLat: moveToLima ? RequestMapState.limaLat : null,
+        cameraTargetLng: moveToLima ? RequestMapState.limaLng : null,
+        cameraZoom: moveToLima ? 12 : null,
+        cameraMoveId: moveToLima ? state.cameraMoveId + 1 : null,
         infoMessage: message,
         infoMessageId: state.infoMessageId + 1,
+        locationIssue: issue,
+        requiresConfirmedPoint: moveToLima ? true : state.requiresConfirmedPoint,
+        submitBlockReason: moveToLima
+            ? 'No se pudo obtener tu ubicación. Ajusta el pin o elige una sugerencia antes de enviar.'
+            : state.submitBlockReason,
+        reverseGeocodeOnIdle: false,
+        address: moveToLima ? '' : state.address,
+        showMap: true,
       ),
     );
   }
@@ -171,6 +335,10 @@ class RequestMapBloc extends Bloc<RequestMapEvent, RequestMapState> {
         pinLng: event.lng,
         hasUserInteracted: true,
         usingFallbackLocation: false,
+        locationIssue: LocationIssue.none,
+        requiresConfirmedPoint: false,
+        clearSubmitBlockReason: true,
+        reverseGeocodeOnIdle: true,
       ),
     );
   }
@@ -179,6 +347,10 @@ class RequestMapBloc extends Bloc<RequestMapEvent, RequestMapState> {
     MapCameraIdle event,
     Emitter<RequestMapState> emit,
   ) async {
+    if (!state.reverseGeocodeOnIdle) {
+      emit(state.copyWith(loadingAddress: false));
+      return;
+    }
     emit(state.copyWith(loadingAddress: true));
     try {
       final address = await _geocodingService.getAddressFromCoordinates(
@@ -248,6 +420,7 @@ class RequestMapBloc extends Bloc<RequestMapEvent, RequestMapState> {
         suggestions: const <AddressSuggestion>[],
         address: event.fullText,
         hasUserInteracted: true,
+        reverseGeocodeOnIdle: false,
       ),
     );
     try {
@@ -262,12 +435,17 @@ class RequestMapBloc extends Bloc<RequestMapEvent, RequestMapState> {
           pinLng: details.lng,
           cameraTargetLat: details.lat,
           cameraTargetLng: details.lng,
-          cameraZoom: 16,
+          cameraZoom: 18,
           cameraMoveId: state.cameraMoveId + 1,
-          address: details.address.isNotEmpty ? details.address : event.fullText,
+          address: event.fullText,
           loadingAddress: false,
           hasUserInteracted: true,
           usingFallbackLocation: false,
+          locationIssue: LocationIssue.none,
+          requiresConfirmedPoint: false,
+          clearSubmitBlockReason: true,
+          reverseGeocodeOnIdle: false,
+          showMap: true,
         ),
       );
     } catch (_) {
@@ -286,7 +464,22 @@ class RequestMapBloc extends Bloc<RequestMapEvent, RequestMapState> {
           .getLocationFromAddress('$address, Perú')
           .timeout(const Duration(seconds: 8));
       if (result == null) {
-        emit(state.copyWith(loadingAddress: false, address: keepAddress ?? address));
+        emit(
+          state.copyWith(
+            loadingAddress: false,
+            address: keepAddress ?? address,
+            hasUserInteracted: false,
+            requiresConfirmedPoint: true,
+            submitBlockReason:
+                'No pudimos ubicar esa dirección. Ajusta el pin o elige una sugerencia antes de enviar.',
+            locationIssue: LocationIssue.unavailable,
+            infoMessage:
+                'No pudimos ubicar esa dirección. Ajusta el pin o elige una sugerencia.',
+            infoMessageId: state.infoMessageId + 1,
+            reverseGeocodeOnIdle: false,
+            showMap: true,
+          ),
+        );
         return;
       }
       emit(
@@ -299,12 +492,54 @@ class RequestMapBloc extends Bloc<RequestMapEvent, RequestMapState> {
           cameraMoveId: state.cameraMoveId + 1,
           address: keepAddress ?? result.address,
           loadingAddress: false,
-          hasUserInteracted: true,
+          hasUserInteracted: false,
           usingFallbackLocation: false,
+          locationIssue: LocationIssue.none,
+          requiresConfirmedPoint: false,
+          clearSubmitBlockReason: true,
+          clearInfoMessage: true,
+          reverseGeocodeOnIdle: false,
+          showMap: true,
         ),
       );
     } catch (_) {
-      emit(state.copyWith(loadingAddress: false, address: keepAddress ?? address));
+      emit(
+        state.copyWith(
+          loadingAddress: false,
+          address: keepAddress ?? address,
+          hasUserInteracted: false,
+          requiresConfirmedPoint: true,
+          submitBlockReason:
+              'No pudimos ubicar esa dirección. Ajusta el pin o elige una sugerencia antes de enviar.',
+          locationIssue: LocationIssue.unavailable,
+          infoMessage:
+              'No pudimos ubicar esa dirección. Ajusta el pin o elige una sugerencia.',
+          infoMessageId: state.infoMessageId + 1,
+          reverseGeocodeOnIdle: false,
+          showMap: true,
+        ),
+      );
     }
+  }
+
+  Future<void> _onLocationSettingsRequested(
+    LocationSettingsRequested event,
+    Emitter<RequestMapState> emit,
+  ) async {
+    final opened = event.target == LocationSettingsTarget.app
+        ? await _locationService.openAppLocationSettings()
+        : await _locationService.openSystemLocationSettings();
+    if (opened) {
+      emit(state.copyWith(awaitingLocationSettings: true));
+    }
+  }
+
+  Future<void> _onLocationSettingsReturned(
+    LocationSettingsReturned event,
+    Emitter<RequestMapState> emit,
+  ) async {
+    if (!state.awaitingLocationSettings) return;
+    emit(state.copyWith(awaitingLocationSettings: false));
+    add(CurrentLocationRequested(force: _forceAfterSettings));
   }
 }
